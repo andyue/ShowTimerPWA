@@ -25,7 +25,7 @@ import { createShowProject } from '../src/models/ShowProject'
 import { exportProjectToCsv, importProjectFromCsv } from '../src/services/ExcelExporter'
 import { validateShowProject } from '../src/services/JsonProjectService'
 import { makeSnapshot } from '../src/services/Broadcast'
-test('blank notes remain blank through moves, insertion and persistence', () => {
+test('existing blank notes stay blank while newly inserted cues get a name', () => {
   const a = { ...mark('a', 5), note: '' }
   const b = { ...mark('b', 10), note: '' }
   const moved = moveCueMark([a, b], 'b', 'up')
@@ -39,7 +39,7 @@ test('blank notes remain blank through moves, insertion and persistence', () => 
   }
   assert.deepEqual(moveCueMark(moved, 'b', 'down').map(m => m.note), ['', ''])
   const inserted = insertCueMark([a, b], { ...mark('new', 1), note: '' })
-  assert.deepEqual(inserted.map(m => [m.id, m.note]), [['new', ''], ['a', ''], ['b', '']])
+  assert.deepEqual(inserted.map(m => [m.id, m.note]), [['new', 'Q1'], ['a', ''], ['b', '']])
 })
 
 test('manual order survives JSON, CSV and viewer snapshots', () => {
@@ -51,4 +51,18 @@ test('manual order survives JSON, CSV and viewer snapshots', () => {
   }
   const snapshot = makeSnapshot(project, { status: 'idle', currentSegmentIndex: -1, startedAtIso: '', startedAtMs: 0, nowMs: 0, pauses: [] }, 0)
   assert.deepEqual(snapshot.cueMarks?.map(m => m.note), ['b', 'a'])
+})
+
+test('new cue names remain editable and follow cues when reordered', () => {
+  let marks: CueMark[] = []
+  for (const [i, id] of ['a', 'b', 'c'].entries()) {
+    marks = insertCueMark(marks, { ...mark(id, i), note: '' })
+  }
+  assert.deepEqual(marks.map(m => m.note), ['Q1', 'Q2', 'Q3'])
+  marks[0] = { ...marks[0], note: 'Q1 燈光' }
+  marks[1] = { ...marks[1], note: '' }
+  marks = moveCueMark(marks, 'c', 'a')
+  assert.deepEqual(marks.map(m => m.note), ['Q3', 'Q1 燈光', ''])
+  marks = insertCueMark(marks, { ...mark('d', 10), note: '' })
+  assert.deepEqual(marks.map(m => m.note), ['Q3', 'Q1 燈光', '', 'Q4'])
 })

@@ -21,7 +21,9 @@ export function insertCueMark(marks: CueMark[], added: CueMark): CueMark[] {
   const ordered = sortCueMarks(marks)
   // Insert before the first later cue without undoing existing manual moves.
   const next = ordered.findIndex(mark => compareCueTime(added, mark) < 0)
-  ordered.splice(next < 0 ? ordered.length : next, 0, added)
+  const position = next < 0 ? ordered.length : next
+  // Only initialize the new cue. Existing notes, including deliberately blank ones, stay intact.
+  ordered.splice(position, 0, { ...added, note: added.note || `Q${position + 1}` })
   return numberRows(ordered)
 }
 
