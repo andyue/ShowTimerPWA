@@ -96,3 +96,13 @@ Q 左側的 `=` 可用滑鼠或觸控拖曳到另一列，也可聚焦後用上�
 持續提示使用既有 authenticated `publish` snapshot 的 `attention` 欄位傳送；每 3 秒 heartbeat 更新。Client 只在 host online、連線同步且快照未超過 10 秒時顯示。晚加入／重連取得目前提示，綠框以 server clock deadline 判斷，不重新計算 4 秒。Master 重新載入或斷線會清除本機提示。提示不寫入 Show File。
 
 既有同步服務可轉送附加欄位，因此這次只需更新 Master 與 Client 網頁，不必更新或重啟 Dell 容器。兩端請重新整理以取得新版。舊版 `attention-v1` 事件接收仍保留，供舊 Master 相容使用。
+
+## 手機測試版
+
+GitHub Pages 部署完成後，手機可開啟 [ShowTimer 測試版](https://andyue.github.io/ShowTimerPWA/staging/)。頁面有「ShowTimer 測試版」標示，並使用獨立的瀏覽器儲存空間。測試網站是公開網址，建立廣播房間仍需要服務端金鑰。
+
+要測試尚未合入正式版的改動，將候選版本推到 GitHub 的 `staging` 分支，再到 Actions → **Deploy GitHub Pages** → **Run workflow**，選 `main` 執行。工作流程會將 `main` 建置為正式版，將 `staging` 建置到測試路徑。尚未建立 `staging` 分支時，測試路徑會使用 `main` 的程式碼。
+
+測試版預設使用既有雲端同步服務。若有獨立測試伺服器，將它的公開 `wss://` 網址設成 GitHub Actions repository variable `VITE_STAGING_SYNC_URL`，並在測試伺服器的 `ALLOWED_ORIGINS` 加入 `https://andyue.github.io`。建立房間金鑰保留在服務端，使用時從 Tools 輸入。
+
+在測試版的 Tools 開一個新廣播房間，讓手機掃描觀看 QR Code。確認手機連結在 `/ShowTimerPWA/staging/`，測試開始、暫停、換段，以及切換 App 或鎖屏後回到觀看頁是否恢復同步。

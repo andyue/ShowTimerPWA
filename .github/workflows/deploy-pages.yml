@@ -17,6 +17,7 @@ concurrency:
 
 jobs:
   updater-test:
+    if: github.ref == 'refs/heads/main'
     strategy:
       matrix:
         os: [windows-latest, macos-15-intel, ubuntu-latest]
@@ -72,6 +73,34 @@ jobs:
         run: npm run build:pages
         env:
           VITE_SYNC_URL: ${{ vars.VITE_SYNC_URL }}
+
+      - name: Check for staging branch
+        id: staging
+        run: |
+          ref=$(git ls-remote origin refs/heads/staging)
+          echo "ref=${ref%%[[:space:]]*}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout staging source
+        if: steps.staging.outputs.ref != ''
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ steps.staging.outputs.ref }}
+          path: staging-source
+
+      - name: Build mobile test site
+        env:
+          VITE_STAGING: 'true'
+          VITE_SYNC_URL: ${{ vars.VITE_STAGING_SYNC_URL || vars.VITE_SYNC_URL }}
+          STAGING_REF: ${{ steps.staging.outputs.ref }}
+        run: |
+          if [ -n "$STAGING_REF" ]; then
+            cd staging-source
+            npm ci
+          fi
+          npm exec -- tsc -b
+          npm exec -- vite build --base=/ShowTimerPWA/staging/ --outDir="${RUNNER_TEMP}/showtimer-staging"
+          mkdir -p "${GITHUB_WORKSPACE}/dist/staging"
+          cp -R "${RUNNER_TEMP}/showtimer-staging/." "${GITHUB_WORKSPACE}/dist/staging/"
 
       - name: Upload Pages Artifact
         uses: actions/upload-pages-artifact@v4

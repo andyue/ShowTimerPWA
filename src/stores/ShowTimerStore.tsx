@@ -1,3 +1,4 @@
+import { storageKey } from '../services/BuildEnvironment'
 import { defaultCueTags } from '../services/CueTags'
 import { toggleSubTimer, resetSubTimer } from '../services/SubTimer'
 import { insertCueMark, moveCueMark as reorderCueMark } from '../services/CueMarkOrder'
@@ -89,6 +90,8 @@ function createRunningTimerRun(
   }
 }
 
+const RUN_STORAGE_KEY = storageKey('showtimer-run')
+
 export function ShowTimerProvider({
   children,
 }: ShowTimerProviderProps) {
@@ -106,7 +109,7 @@ export function ShowTimerProvider({
   const [timerRun, setTimerRun] =
     useState<TimerRunState>(() => {
       try {
-        const saved = JSON.parse(localStorage.getItem('showtimer-run') || 'null')
+        const saved = JSON.parse(localStorage.getItem(RUN_STORAGE_KEY) || 'null')
         if (saved?.projectId === project.projectId && isValidTimerRun(saved.run, project.segments.length)) {
           return { ...saved.run, nowMs: Date.now() }
         }
@@ -138,7 +141,7 @@ export function ShowTimerProvider({
 
   const savedRunJson = JSON.stringify({ projectId: project.projectId, run: { ...timerRun, nowMs: 0 } })
   useEffect(() => {
-    localStorage.setItem('showtimer-run', savedRunJson)
+    localStorage.setItem(RUN_STORAGE_KEY, savedRunJson)
   }, [savedRunJson])
 
   function pauseShow() { setTimerRun(current => pauseRun(current, Date.now())) }

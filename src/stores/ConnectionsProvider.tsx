@@ -1,3 +1,4 @@
+import { storageKey } from '../services/BuildEnvironment'
 import { ATTENTION_CAPABILITY, type AttentionTarget } from '../services/Attention'
 import { broadcastMessage } from '../services/BroadcastMessages'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
@@ -8,9 +9,11 @@ import { makeSnapshot, validateSocketUrl, type BroadcastRoom } from '../services
 import AttentionBorder from '../components/AttentionBorder'
 import { toggleAttention, type PersistentAttention } from '../services/PersistentAttention'
 
+const ROOM_STORAGE_KEY = storageKey('showtimer-broadcast')
+
 function savedRoom(): BroadcastRoom | null {
   try {
-    const room = JSON.parse(sessionStorage.getItem('showtimer-broadcast') || 'null')
+    const room = JSON.parse(sessionStorage.getItem(ROOM_STORAGE_KEY) || 'null')
     if (room && typeof room.id === 'string' && typeof room.hostToken === 'string' && typeof room.viewerToken === 'string') {
       validateSocketUrl(room.url); return room
     }
@@ -88,7 +91,7 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
         if (data.type === 'created') {
           const next = { viewerBaseUrl: request?.viewerBaseUrl, url: url!, id: data.id, hostToken: data.hostToken, viewerToken: data.viewerToken }
           roomRef.current = next; setRoom(next)
-          sessionStorage.setItem('showtimer-broadcast', JSON.stringify(next))
+          sessionStorage.setItem(ROOM_STORAGE_KEY, JSON.stringify(next))
         }
         if (data.type === 'published') setBroadcastStatus('Broadcasting')
         if (data.type === 'created' || data.type === 'joined') {
@@ -191,13 +194,13 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
     startBroadcast: (raw, key, viewerBaseUrl) => {
       try {
         const validated = validateSocketUrl(raw)
-        roomRef.current = null; setRoom(null); sessionStorage.removeItem('showtimer-broadcast')
+        roomRef.current = null; setRoom(null); sessionStorage.removeItem(ROOM_STORAGE_KEY)
         setRequest({ url: validated, key, viewerBaseUrl })
       } catch (error) { setBroadcastStatus((error as Error).message) }
     },
     stopBroadcast: () => {
       if (broadcastSocket.current?.readyState === WebSocket.OPEN && joined.current) broadcastSocket.current.send(JSON.stringify({ type: 'end' }))
-      setAttention(null); roomRef.current = null; setRoom(null); setRequest(null); sessionStorage.removeItem('showtimer-broadcast'); setBroadcastStatus('Broadcast stopped'); setSupportsAttention(false); setAttentionStatus('Start a broadcast to send reminders.')
+      setAttention(null); roomRef.current = null; setRoom(null); setRequest(null); sessionStorage.removeItem(ROOM_STORAGE_KEY); setBroadcastStatus('Broadcast stopped'); setSupportsAttention(false); setAttentionStatus('Start a broadcast to send reminders.')
     },
     connectOsc: (raw, token) => {
       try { setOsc({ url: validateSocketUrl(raw, true), token }) } catch (error) { setOscStatus((error as Error).message) }

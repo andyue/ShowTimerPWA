@@ -1,7 +1,10 @@
+import { storageKey } from '../services/BuildEnvironment'
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import { useConnections } from '../stores/ConnectionsContext'
 import { viewerUrl } from '../services/Broadcast'
+
+const SERVICE_STORAGE_KEY = storageKey('showtimer-service')
 
 interface LanConfig {
   mode: 'lan'
@@ -14,7 +17,7 @@ export default function ConnectionsPanel() {
   const { attentionStatus, room, broadcastStatus, startBroadcast, stopBroadcast, oscStatus, connectOsc, disconnectOsc } = useConnections()
   const defaultSyncUrl = import.meta.env.VITE_SYNC_URL || 'wss://sync.bearwowo.party'
   const [url, setUrl] = useState(() => {
-    const saved = localStorage.getItem('showtimer-service')
+    const saved = localStorage.getItem(SERVICE_STORAGE_KEY)
     // Replace the retired trial endpoint while preserving custom servers.
     return !saved || saved === 'wss://original-trackback-relate-screensaver.trycloudflare.com'
       ? defaultSyncUrl : saved
@@ -67,10 +70,10 @@ export default function ConnectionsPanel() {
       <p className="section-note">Enter the key to start broadcasting, then share the QR code with viewers.</p>
       <details><summary>Advanced connection settings</summary>
         <label className="field"><span>Sync service URL</span><input disabled={!!room} placeholder={defaultSyncUrl} value={url} onChange={e => setUrl(e.target.value)} /></label>
-        <button disabled={!!room} onClick={() => { setUrl(defaultSyncUrl); localStorage.removeItem('showtimer-service') }}>Restore default service</button>
+        <button disabled={!!room} onClick={() => { setUrl(defaultSyncUrl); localStorage.removeItem(SERVICE_STORAGE_KEY) }}>Restore default service</button>
       </details>
       <div className="button-row">
-        <button disabled={!url || !!room || broadcastStatus === 'Connecting…'} onClick={() => { localStorage.setItem('showtimer-service', url); startBroadcast(url, key) }}>Start broadcast</button>
+        <button disabled={!url || !!room || broadcastStatus === 'Connecting…'} onClick={() => { localStorage.setItem(SERVICE_STORAGE_KEY, url); startBroadcast(url, key) }}>Start broadcast</button>
         <button onClick={stopBroadcast}>Stop broadcast</button>
       </div>
       <details className="lan-help"><summary>Broadcast on the same Wi-Fi?</summary>

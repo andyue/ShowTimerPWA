@@ -33,3 +33,14 @@ textarea,
 select {
   font: inherit;
 }
+.staging-banner {
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  right: env(safe-area-inset-right, 0px);
+  z-index: 1000;
+  padding: 0.2rem 0.45rem;
+  background: #ffdf80;
+  color: #211800;
+  font-size: 0.75rem;
+  pointer-events: none;
+}
