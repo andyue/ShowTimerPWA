@@ -1,7 +1,8 @@
+import { storageKey } from './BuildEnvironment'
 import { useState } from 'react'
 
 export function useTagFilter(scope: string) {
-  const key = `showtimer-tag-filter:${scope}`
+  const key = storageKey(`showtimer-tag-filter:${scope}`)
   const [state, setState] = useState<{ key: string; ids: string[] }>(() => {
     try { const ids: unknown = JSON.parse(localStorage.getItem(key) || '[]'); return { key, ids: Array.isArray(ids) ? ids.filter(id => typeof id === 'string') : [] } } catch { return { key, ids: [] } }
   })

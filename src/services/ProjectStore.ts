@@ -1,6 +1,7 @@
+import { storageKey } from './BuildEnvironment'
 import type { ShowProject } from '../models/ShowProject'
 
-const STORAGE_KEY = 'showtimer-current-project'
+const STORAGE_KEY = storageKey('showtimer-current-project')
 
 export function saveProject(project: ShowProject) {
   localStorage.setItem(
