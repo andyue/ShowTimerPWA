@@ -11,7 +11,7 @@ export interface BroadcastSnapshot {
   cueTags?: CueTag[]
   cueMarks?: CueMark[]
   projectName: string
-  segment: { name: string; type: 'act' | 'intermission'; plannedSeconds: number } | null
+  segment: { id?: string; name: string; type: 'act' | 'intermission'; plannedSeconds: number } | null
   nextSegmentName: string
   status: TimerRunState['status']
   elapsedMs: number
@@ -34,7 +34,7 @@ export function makeSnapshot(project: ShowProject, run: TimerRunState, nowMs: nu
       note: mark.note, createdAt: mark.createdAt,
     })),
     projectName: project.projectName,
-    segment: segment && run.status !== 'finished' ? { name: segment.name, type: segment.type, plannedSeconds: segment.plannedSeconds } : null,
+    segment: segment && run.status !== 'finished' ? { id: segment.id, name: segment.name, type: segment.type, plannedSeconds: segment.plannedSeconds } : null,
     nextSegmentName: project.segments[(run.currentSegmentIndex >= 0 ? run.currentSegmentIndex : 0) + 1]?.name ?? '',
     status: run.status, elapsedMs: active ? Math.max(0, nowMs - run.startedAtMs - pausedMs) : 0,
     pausedMs, currentPauseMs: run.status === 'paused' ? nowMs - run.pauses.at(-1)!.startedAtMs : 0,

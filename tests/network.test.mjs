@@ -234,3 +234,63 @@ test('handoff keeps the original host until state is accepted, rotates its token
     assert.match((await message).error, /Invalid or expired/)
   } finally { await service.close() }
 })
+
+test('Web Push is opt-in, survives viewer disconnect and sends only show transitions', async () => {
+  const notices = []
+  const publicOrigin = 'https://andyue.github.io'
+  const service = createSyncServer({
+    port: 0,
+    push: { publicKey: 'test-public-key', send: async (_, notice) => { notices.push(notice) } },
+  })
+  await once(service.http, 'listening')
+  try {
+    const port = service.http.address().port
+    const host = await connect(port)
+    const viewer = new WebSocket(`ws://127.0.0.1:${port}`, { origin: publicOrigin })
+    await once(viewer, 'open')
+    let message = next(host, 'created')
+    send(host, { type: 'create' })
+    const room = await message
+    message = next(viewer, 'joined')
+    send(viewer, { type: 'join', id: room.id, token: room.viewerToken })
+    assert.equal((await message).pushPublicKey, 'test-public-key')
+    const link = publicOrigin + '/ShowTimerPWA/staging/#' + new URLSearchParams({ watch: room.id, token: room.viewerToken })
+    const keys = { p256dh: Buffer.concat([Buffer.from([4]), Buffer.alloc(64)]).toString('base64url'), auth: Buffer.alloc(16).toString('base64url') }
+    const subscription = { endpoint: 'https://fcm.googleapis.com/fcm/send/staging-test', keys }
+    message = next(viewer, 'push-error')
+    send(viewer, { type: 'push-subscribe', subscription: { ...subscription, endpoint: 'https://fcm.googleapis.com.invalid/endpoint' }, link })
+    await message
+    message = next(viewer, 'push-status')
+    send(viewer, { type: 'push-status', subscription })
+    assert.equal((await message).subscribed, false)
+    message = next(viewer, 'push-status')
+    send(viewer, { type: 'push-subscribe', subscription, link })
+    assert.equal((await message).subscribed, true)
+    const closed = once(viewer, 'close')
+    viewer.close()
+    await closed
+
+    async function publish(value) {
+      const published = next(host, 'published')
+      send(host, { type: 'publish', snapshot: value })
+      await published
+    }
+    const act = { ...snapshot, segment: { ...snapshot.segment, id: 'a' } }
+    const intermission = { ...act, segment: { id: 'b', type: 'intermission', name: 'Break', plannedSeconds: 120 } }
+    await publish(act)
+    await publish({ ...act, elapsedMs: 9000 })
+    await publish({ ...intermission, elapsedMs: 0 })
+    await publish({ ...intermission, elapsedMs: 59_000 })
+    await publish({ ...intermission, elapsedMs: 60_100 })
+    const alarm = { ...intermission, elapsedMs: 61_000, attention: { phase: 'active' } }
+    await publish(alarm)
+    await publish(alarm)
+    await publish({ ...alarm, attention: { phase: 'complete' } })
+    await publish({ ...alarm, attention: null })
+    assert.deepEqual(notices.map(notice => notice.body), [
+      'Act started.', 'Intermission started.', 'Intermission: 1 minute remaining.',
+      'Q Alarm started.', 'Q Alarm cleared.',
+    ])
+    assert.ok(notices.every(notice => notice.link === link))
+  } finally { await service.close() }
+})

@@ -4,8 +4,9 @@ import AttentionBorder from '../components/AttentionBorder'
 import FitTime from '../components/FitTime'
 import WallClock from '../components/WallClock'
 import ViewerQMarks from '../components/ViewerQMarks'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { projectSnapshot, validateSocketUrl, type BroadcastSnapshot } from '../services/Broadcast'
+import { canReceivePush, notificationKey, prepareViewerPush } from '../services/ViewerPush'
 import { formatTimerSeconds } from '../services/TimerEngine'
 
 export default function ViewerPage() {
@@ -16,6 +17,13 @@ export default function ViewerPage() {
   const [clock, setClock] = useState(() => ({ offset: 0, now: Date.now() }))
   const [awake, setAwake] = useState(false)
   const [wakeStatus, setWakeStatus] = useState('')
+  const pushSocket = useRef<WebSocket | null>(null)
+  const pushSubscription = useRef<PushSubscription | null>(null)
+  const [pushSetup, setPushSetup] = useState<{ registration: ServiceWorkerRegistration; key: string } | null>(null)
+  const [pushOffered, setPushOffered] = useState(false)
+  const [pushEnabled, setPushEnabled] = useState(false)
+  const [pushBusy, setPushBusy] = useState(false)
+  const [pushStatus, setPushStatus] = useState('')
   useEffect(() => {
     const params = new URLSearchParams(location.hash.slice(1))
     let stopped = false, terminal = false, hostOnline = false, lastReceived = 0, revision = -1
@@ -44,6 +52,32 @@ export default function ViewerPage() {
         if (stopped) return
         let data
         try { data = JSON.parse(e.data) } catch { return }
+        if (data.type === 'joined' && typeof data.pushPublicKey === 'string') {
+          const connected = ws
+          pushSocket.current = connected
+          setPushOffered(true)
+          if (canReceivePush()) {
+            const key = data.pushPublicKey as string
+            prepareViewerPush().then(async registration => {
+              const subscription = await registration.pushManager.getSubscription()
+              if (stopped || pushSocket.current !== connected) return
+              pushSubscription.current = subscription
+              setPushSetup({ registration, key })
+              if (subscription) connected.send(JSON.stringify({ type: 'push-status', subscription }))
+            }).catch(() => {
+              if (!stopped && pushSocket.current === connected) setPushStatus('Could not start notifications on this device.')
+            })
+          }
+        }
+        if (data.type === 'push-status') {
+          setPushEnabled(data.subscribed === true)
+          setPushBusy(false)
+          setPushStatus(data.subscribed ? 'System notifications on for this broadcast.' : '')
+        }
+        if (data.type === 'push-error') {
+          setPushBusy(false)
+          setPushStatus(typeof data.reason === 'string' ? data.reason : 'Could not update notifications.')
+        }
         if (data.type === 'attention' && !document.hidden) {
           const event = parseAttention(data.event, Date.now() + offset)
           if (event && rememberAttention(received, event.id)) {
@@ -68,6 +102,8 @@ export default function ViewerPage() {
       }
       ws.onerror = () => ws.close()
       ws.onclose = () => {
+        if (pushSocket.current === ws) pushSocket.current = null
+        if (!stopped) setPushBusy(false)
         clearReminders()
         if (!stopped && !terminal) { setStatus('Disconnected · approximate time · reconnecting'); reconnect = setTimeout(connect, retryDelay); retryDelay = Math.min(retryDelay * 2, 15000) }
       }
@@ -85,7 +121,7 @@ export default function ViewerPage() {
     }, 3000)
     const visible = () => { clearReminders(); if (!document.hidden && ws?.readyState === WebSocket.OPEN) ws.close() }
     document.addEventListener('visibilitychange', visible)
-    return () => { stopped = true; clearReminders(); clearInterval(tick); clearInterval(heartbeat); clearTimeout(reconnect); ws?.close(); document.removeEventListener('visibilitychange', visible) }
+    return () => { stopped = true; pushSocket.current = null; clearReminders(); clearInterval(tick); clearInterval(heartbeat); clearTimeout(reconnect); ws?.close(); document.removeEventListener('visibilitychange', visible) }
   }, [])
   useEffect(() => {
     if (!awake) return
@@ -105,6 +141,30 @@ export default function ViewerPage() {
     document.addEventListener('visibilitychange', request)
     return () => { stopped = true; void lock?.release(); document.removeEventListener('visibilitychange', request) }
   }, [awake])
+  async function togglePush() {
+    const socket = pushSocket.current
+    if (!pushSetup || socket?.readyState !== WebSocket.OPEN) return
+    setPushBusy(true)
+    setPushStatus('')
+    try {
+      if (!pushEnabled && Notification.permission === 'denied') throw new Error('Allow notifications in your browser or device settings.')
+      let subscription = pushSubscription.current
+      if (!pushEnabled && (!subscription || subscription.options.applicationServerKey &&
+          String(new Uint8Array(subscription.options.applicationServerKey)) !== String(notificationKey(pushSetup.key)))) {
+        if (subscription) await subscription.unsubscribe()
+        subscription = await pushSetup.registration.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: notificationKey(pushSetup.key),
+        })
+        pushSubscription.current = subscription
+      }
+      if (!subscription || socket.readyState !== WebSocket.OPEN) throw new Error('Reconnect to the broadcast and try again.')
+      socket.send(JSON.stringify({ type: pushEnabled ? 'push-unsubscribe' : 'push-subscribe', subscription, link: location.href }))
+    } catch (error) {
+      setPushBusy(false)
+      setPushStatus(error instanceof Error && error.name === 'Error' ? error.message : 'Notification permission or the push service is unavailable.')
+    }
+  }
   const times = snapshot ? projectSnapshot(snapshot, clock.now + clock.offset) : null
   const elapsed = (times?.elapsedMs ?? 0) / 1000
   const display = snapshot?.segment?.type === 'intermission' ? Math.max(0, snapshot.segment.plannedSeconds - Math.floor(elapsed)) : elapsed
@@ -130,6 +190,12 @@ export default function ViewerPage() {
     <div className="viewer-controls"><button disabled={!window.isSecureContext} onClick={() => { setAwake(!awake); setWakeStatus('') }}>{awake ? 'Allow screen sleep' : 'Keep screen awake'}</button>
       <button onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {}) }}>Fullscreen</button></div>
     {wakeStatus && <small>{wakeStatus}</small>}
+    {pushOffered && (canReceivePush() ? <>
+      <button disabled={!pushSetup || pushBusy || !status.startsWith('Synced')} onClick={() => void togglePush()}>
+        {pushEnabled ? 'Turn off system notifications' : 'Enable system notifications'}
+      </button>
+      {pushStatus && <small role="status">{pushStatus}</small>}
+    </> : <small>For notifications on iPhone or iPad, add ShowTimer to the Home Screen, then open the viewer link from the installed app.</small>)}
     </section>
     <ViewerQMarks reminder={cueReminder} marks={snapshot?.cueMarks} tags={snapshot?.cueTags} scope={`viewer:${new URLSearchParams(location.hash.slice(1)).get("watch")}`} />
   </main>

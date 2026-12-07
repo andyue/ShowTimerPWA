@@ -2,6 +2,7 @@ import { storageKey } from '../services/BuildEnvironment'
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
 import BroadcastHandoffPanel from './BroadcastHandoffPanel'
+import OpenViewerLink from './OpenViewerLink'
 import { useConnections } from '../stores/ConnectionsContext'
 import { viewerUrl } from '../services/Broadcast'
 
@@ -84,6 +85,7 @@ export default function ConnectionsPanel() {
       </details>
       </>}
       <BroadcastHandoffPanel serviceUrl={lan?.serviceUrl ?? url} />
+      {!lan && !room && <OpenViewerLink />}
       {link && <div className="broadcast-share">
         {qr && <img width="240" height="240" src={qr} alt="Broadcast viewer QR code" />}
         <input className="share-link" aria-label="Viewer link" readOnly value={link} onFocus={e => e.target.select()} />

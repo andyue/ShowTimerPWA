@@ -119,3 +119,12 @@ GitHub Pages 部署完成後，手機可開啟 [ShowTimer 測試版](https://and
 2. 接手者在 Tools 選 **Take over a broadcast**，貼上邀請並預覽。若原主控使用自訂同步網址，接手者先填入相同的網址。
 3. 確認演出、段落與計時狀態，再按 **Confirm takeover**。接手裝置會載入原演出的專案與執行中的計時，取代目前的本機專案。
 4. 交棒完成後，舊主控憑證失效。觀看端沿用原 QR Code 或連結，不必重新掃碼。
+
+## 觀看端系統通知
+
+具備 Web Push 的同步伺服器可在觀看端切到其他 App 或鎖屏時，發送 Q Alarm 啟動／解除、Act 開始、進入 Intermission 及倒數第一次跨過一分鐘的通知。提醒依當時的演出狀態發送，心跳重複送出同一狀態時不會再通知。推播有效期為 15 秒，接收時間仍取決於手機與網路。
+
+- Android 的支援瀏覽器可在觀看頁點 **Enable system notifications** 並允許通知。
+- iPhone／iPad 請把 ShowTimer 加到主畫面。從主畫面開啟後，在 Tools 的 **Open a viewer link** 貼上同一個測試版觀看連結，再按 **Enable system notifications**。
+- 通知按房間啟用，觀看頁可用 **Turn off system notifications** 關掉該房間的通知。房間結束後，伺服器會清除它的訂閱。開啟通知後，即使觀看端的 WebSocket 暫時離線，伺服器仍可送出推播。
+- 同步服務需設定 `VAPID_SUBJECT`、`VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`。私鑰只留在伺服器。測試站的 Kubuntu 入口仍限 tailnet 存取；點通知回到觀看頁時，裝置需要能連到該入口。
