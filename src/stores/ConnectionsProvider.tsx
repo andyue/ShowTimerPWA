@@ -11,9 +11,9 @@ import { toggleAttention, type PersistentAttention } from '../services/Persisten
 
 const ROOM_STORAGE_KEY = storageKey('showtimer-broadcast')
 
-function savedRoom(): BroadcastRoom | null {
+function readRoom(storage: Storage): BroadcastRoom | null {
   try {
-    const room = JSON.parse(sessionStorage.getItem(ROOM_STORAGE_KEY) || 'null')
+    const room = JSON.parse(storage.getItem(ROOM_STORAGE_KEY) || 'null')
     if (room && typeof room.id === 'string' && typeof room.hostToken === 'string' && typeof room.viewerToken === 'string') {
       validateSocketUrl(room.url); return room
     }
@@ -21,9 +21,20 @@ function savedRoom(): BroadcastRoom | null {
   return null
 }
 
+function saveRoom(storage: Storage, room: BroadcastRoom) {
+  try { storage.setItem(ROOM_STORAGE_KEY, JSON.stringify(room)) } catch { /* Storage may be unavailable. */ }
+}
+
+function forgetRoom(storage: Storage, room: BroadcastRoom) {
+  if (readRoom(storage)?.hostToken === room.hostToken) {
+    storage.removeItem(ROOM_STORAGE_KEY)
+  }
+}
+
 export default function ConnectionsProvider({ children }: { children: ReactNode }) {
   const store = useShowTimerStore()
-  const [room, setRoom] = useState<BroadcastRoom | null>(savedRoom)
+  const [room, setRoom] = useState<BroadcastRoom | null>(() => readRoom(sessionStorage))
+  const [recoverableRoom, setRecoverableRoom] = useState<BroadcastRoom | null>(() => readRoom(localStorage))
   const [request, setRequest] = useState<{ url: string; key: string; viewerBaseUrl?: string } | null>(null)
   const [broadcastStatus, setBroadcastStatus] = useState('Not broadcasting')
   const [supportsAttention, setSupportsAttention] = useState(false)
@@ -91,16 +102,34 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
         if (data.type === 'created') {
           const next = { viewerBaseUrl: request?.viewerBaseUrl, url: url!, id: data.id, hostToken: data.hostToken, viewerToken: data.viewerToken }
           roomRef.current = next; setRoom(next)
-          sessionStorage.setItem(ROOM_STORAGE_KEY, JSON.stringify(next))
         }
         if (data.type === 'published') setBroadcastStatus('Broadcasting')
         if (data.type === 'created' || data.type === 'joined') {
+          const current = roomRef.current
+          if (current) {
+            saveRoom(sessionStorage, current)
+            saveRoom(localStorage, current)
+            setRecoverableRoom(current)
+          }
           retryDelay = 1000; joined.current = true; setBroadcastStatus('Broadcasting'); publish()
           if (data.capabilities?.includes(ATTENTION_CAPABILITY)) setAttentionStatus('Click the large timer or a Q Mark number to remind viewers.')
         }
         if (data.type === 'error' || data.type === 'ended') {
           terminal = true; joined.current = false
-          setBroadcastStatus(broadcastMessage(data.error))
+          const message = broadcastMessage(data.error)
+          const current = roomRef.current
+          if (current) {
+            forgetRoom(sessionStorage, current)
+            if (data.type === 'ended' || message.startsWith('Broadcast ended or room not found') ||
+                message === 'Invalid viewer link or controller credentials') {
+              forgetRoom(localStorage, current)
+              setRecoverableRoom(readRoom(localStorage))
+            }
+            roomRef.current = null
+            setRoom(null)
+          }
+          setRequest(null)
+          setBroadcastStatus(message)
           ws.close()
         }
       }
@@ -189,7 +218,7 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
     setAttentionStatus('Click GO, the large timer or the same Mark number to finish the reminder.')
   }
 
-  return <ConnectionsContext.Provider value={{ room, broadcastStatus, oscStatus,
+  return <ConnectionsContext.Provider value={{ room, broadcastStatus, oscStatus, canResumeBroadcast: !!recoverableRoom && !room,
     canSendAttention: supportsAttention && broadcastStatus === 'Broadcasting', attentionStatus, sendAttention,
     startBroadcast: (raw, key, viewerBaseUrl) => {
       try {
@@ -198,9 +227,29 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
         setRequest({ url: validated, key, viewerBaseUrl })
       } catch (error) { setBroadcastStatus((error as Error).message) }
     },
+    resumeBroadcast: () => {
+      const current = readRoom(localStorage)
+      if (!current) {
+        setRecoverableRoom(null)
+        setBroadcastStatus('No saved broadcast on this device.')
+        return
+      }
+      roomRef.current = current
+      setRoom(current)
+      setRequest(null)
+    },
     stopBroadcast: () => {
-      if (broadcastSocket.current?.readyState === WebSocket.OPEN && joined.current) broadcastSocket.current.send(JSON.stringify({ type: 'end' }))
-      setAttention(null); roomRef.current = null; setRoom(null); setRequest(null); sessionStorage.removeItem(ROOM_STORAGE_KEY); setBroadcastStatus('Broadcast stopped'); setSupportsAttention(false); setAttentionStatus('Start a broadcast to send reminders.')
+      const socket = broadcastSocket.current
+      const canEnd = socket?.readyState === WebSocket.OPEN && joined.current
+      if (canEnd) socket.send(JSON.stringify({ type: 'end' }))
+      const current = roomRef.current
+      if (current) {
+        forgetRoom(sessionStorage, current)
+        if (canEnd) forgetRoom(localStorage, current)
+      }
+      setRecoverableRoom(readRoom(localStorage))
+      setAttention(null); roomRef.current = null; setRoom(null); setRequest(null)
+      setBroadcastStatus(current && !canEnd ? 'Controller disconnected. Resume the broadcast to end the room.' : 'Broadcast stopped'); setSupportsAttention(false); setAttentionStatus('Start a broadcast to send reminders.')
     },
     connectOsc: (raw, token) => {
       try { setOsc({ url: validateSocketUrl(raw, true), token }) } catch (error) { setOscStatus((error as Error).message) }

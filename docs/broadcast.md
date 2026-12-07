@@ -106,3 +106,7 @@ GitHub Pages 部署完成後，手機可開啟 [ShowTimer 測試版](https://and
 測試版預設使用既有雲端同步服務。若有獨立測試伺服器，將它的公開 `wss://` 網址設成 GitHub Actions repository variable `VITE_STAGING_SYNC_URL`，並在測試伺服器的 `ALLOWED_ORIGINS` 加入 `https://andyue.github.io`。建立房間金鑰保留在服務端，使用時從 Tools 輸入。
 
 在測試版的 Tools 開一個新廣播房間，讓手機掃描觀看 QR Code。確認手機連結在 `/ShowTimerPWA/staging/`，測試開始、暫停、換段，以及切換 App 或鎖屏後回到觀看頁是否恢復同步。
+
+### 主控退出後恢復廣播
+
+同一台主控重新開啟 ShowTimer 時，到 Tools 按 **Resume last broadcast**。只要原房間仍在，觀看端可繼續使用原 QR Code，且不需要再輸入開房金鑰。房間資料保存在同一個瀏覽器設定檔和版本（正式版或測試版）內。**Stop broadcast** 會在連線時結束房間。同步服務重啟時需要持久磁碟上的 `DATA_FILE` 才能保留房間。

@@ -14,7 +14,7 @@ interface LanConfig {
 }
 
 export default function ConnectionsPanel() {
-  const { attentionStatus, room, broadcastStatus, startBroadcast, stopBroadcast, oscStatus, connectOsc, disconnectOsc } = useConnections()
+  const { attentionStatus, room, broadcastStatus, startBroadcast, canResumeBroadcast, resumeBroadcast, stopBroadcast, oscStatus, connectOsc, disconnectOsc } = useConnections()
   const defaultSyncUrl = import.meta.env.VITE_SYNC_URL || 'wss://sync.bearwowo.party'
   const [url, setUrl] = useState(() => {
     const saved = localStorage.getItem(SERVICE_STORAGE_KEY)
@@ -62,7 +62,8 @@ export default function ConnectionsPanel() {
         </label> : <p role="alert">No LAN address found. Connect to Wi-Fi or Ethernet, then restart the LAN service.</p>}
         <div className="button-row">
           <button disabled={!viewerBase || !!room || broadcastStatus === 'Connecting…'} onClick={() => startBroadcast(lan.serviceUrl, lan.key, viewerBase)}>Start LAN broadcast</button>
-          <button onClick={stopBroadcast}>Stop broadcast</button>
+          {canResumeBroadcast && <button disabled={broadcastStatus === 'Connecting…'} onClick={resumeBroadcast}>Resume last broadcast</button>}
+          <button disabled={!room && broadcastStatus !== 'Connecting…'} onClick={stopBroadcast}>Stop broadcast</button>
         </div>
         <p className="section-note">Keep the controller and host running. After changing Wi-Fi or IP, restart and share a new QR code. Choose an address on the viewers network.</p>
       </> : <>
@@ -74,7 +75,8 @@ export default function ConnectionsPanel() {
       </details>
       <div className="button-row">
         <button disabled={!url || !!room || broadcastStatus === 'Connecting…'} onClick={() => { localStorage.setItem(SERVICE_STORAGE_KEY, url); startBroadcast(url, key) }}>Start broadcast</button>
-        <button onClick={stopBroadcast}>Stop broadcast</button>
+        {canResumeBroadcast && <button disabled={broadcastStatus === 'Connecting…'} onClick={resumeBroadcast}>Resume last broadcast</button>}
+        <button disabled={!room && broadcastStatus !== 'Connecting…'} onClick={stopBroadcast}>Stop broadcast</button>
       </div>
       <details className="lan-help"><summary>Broadcast on the same Wi-Fi?</summary>
         <p>Install <a href="https://nodejs.org/download/release/latest-v24.x/" target="_blank" rel="noopener noreferrer">Node.js 24</a>, run Start-LAN-Windows.cmd or npm run lan on the host, then open the displayed local URL. The host serves the app and broadcast without a fixed IP or cloud service.</p>
