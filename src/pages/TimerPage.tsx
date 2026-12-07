@@ -1,4 +1,4 @@
-import { useConnections } from '../stores/ConnectionsContext'
+import ScreenReminderClock from '../components/ScreenReminderClock'
 import FitTime from '../components/FitTime'
 import WallClock from '../components/WallClock'
 import { SubTimerControl, SubTimerHistory } from '../components/SubTimer'
@@ -15,7 +15,6 @@ import {
 import { useShowTimerStore } from '../stores/useShowTimerStore'
 
 export default function TimerPage() {
-  const { canSendAttention, sendAttention, attentionStatus } = useConnections()
   const {
     project,
     timerRun,
@@ -88,17 +87,17 @@ export default function TimerPage() {
 
       <div className="timer-clock-row">
       <WallClock />
-      <button type="button" disabled={!canSendAttention} onClick={() => sendAttention('screen')} aria-label="Send screen reminder" title={attentionStatus}
+      <ScreenReminderClock
         className={
           currentSegment?.type ===
             'intermission' &&
           (timerRun.status === 'running' || timerRun.status === 'paused')
-            ? 'timer-display countdown-display attention-trigger'
-            : 'timer-display attention-trigger'
+            ? 'timer-display countdown-display'
+            : 'timer-display'
         }
       >
-        <FitTime>{formatTimerSeconds(displaySeconds)}</FitTime>
-      </button>
+        {formatTimerSeconds(displaySeconds)}
+      </ScreenReminderClock>
       <SubTimerControl />
       </div>
 
