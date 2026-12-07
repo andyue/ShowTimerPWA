@@ -127,3 +127,7 @@ GitHub Pages 部署完成後，手機可開啟 [ShowTimer 測試版](https://and
 - iPhone／iPad 請把 ShowTimer 加到主畫面。從主畫面開啟後，在 Tools 的 **Open a viewer link** 貼上同一個測試版觀看連結，再按 **Enable system notifications**。
 - 通知按房間啟用，觀看頁可用 **Turn off system notifications** 關掉該房間的通知。房間結束後，伺服器會清除它的訂閱。開啟通知後，即使觀看端的 WebSocket 暫時離線，伺服器仍可送出推播。
 - 同步服務需設定 `VAPID_SUBJECT`、`VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`。私鑰只留在伺服器。測試站的 Kubuntu 入口仍限 tailnet 存取；點通知回到觀看頁時，裝置需要能連到該入口。
+
+## ShowTimer Client PWA
+
+在手機瀏覽器開啟 [ShowTimer Client 測試版](https://andyue.github.io/ShowTimerPWA/staging/client/)，再加入主畫面。Client 首頁可按 **Scan QR code** 開啟相機，或貼上從 LINE 等通訊軟體收到的完整觀看網址。加入房間後會留在 Client 內，並可點 **Enable system notifications** 訂閱通知。需要換房時按 **Join another room**。測試站仍需要手機連上 Tailscale。

@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Locator } from '@playwright/test'
 import { createSocket } from 'node:dgram'
+import QRCode from 'qrcode'
 
 async function seed(page: import('@playwright/test').Page) {
   page.on('dialog', dialog => dialog.accept())
@@ -533,6 +534,54 @@ test('opening a viewer link inside the app connects without a page reload', asyn
     await expect(tabs).toHaveCount(0)
   } finally {
     await phone.close()
+    await tools.getByRole('button', { name: 'Stop broadcast', exact: true }).click()
+  }
+})
+
+test('ShowTimer Client joins an existing room from a pasted link or scanned QR code', async ({ page, browser }) => {
+  await seed(page)
+  const tools = page.locator('.desktop-layout .tools-column')
+  await tools.getByText('Advanced connection settings', { exact: true }).click()
+  await tools.getByLabel('Sync service URL').fill('ws://127.0.0.1:8787')
+  await tools.getByRole('button', { name: 'Start broadcast', exact: true }).click()
+  const link = await tools.getByRole('link', { name: 'Open read-only viewer' }).getAttribute('href')
+  const client = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  try {
+    const entry = new URL('/client/', link!).href
+    await client.addInitScript(dataUrl => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const image = new Image()
+        image.src = dataUrl
+        await image.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = image.width
+        canvas.height = image.height
+        const context = canvas.getContext('2d')!
+        context.drawImage(image, 0, 0)
+        const stream = canvas.captureStream(10)
+        setTimeout(() => context.drawImage(image, 0, 0), 100)
+        document.addEventListener('verify-camera-track', () => {
+          document.documentElement.dataset.cameraState = stream.getVideoTracks()[0].readyState
+        })
+        return stream
+      }
+    }, await QRCode.toDataURL(link!, { width: 350 }))
+    await client.goto(entry)
+    const manifest = await client.locator('link[rel="manifest"]').getAttribute('href')
+    const manifestContents = await (await client.request.get(new URL(manifest!, entry).href)).json()
+    expect(manifestContents).toMatchObject({ name: 'ShowTimer Client', start_url: './', scope: './', display: 'standalone' })
+    await client.getByLabel('Paste a viewer link').fill(link!)
+    await client.getByRole('button', { name: 'Join broadcast', exact: true }).click()
+    await expect(client.getByText('Synced · read-only viewer')).toBeVisible()
+    expect(new URL(client.url()).pathname).toBe('/client/')
+
+    await client.getByRole('button', { name: 'Join another room', exact: true }).click()
+    await client.getByRole('button', { name: 'Scan QR code', exact: true }).click()
+    await expect(client.getByText('Synced · read-only viewer')).toBeVisible()
+    await client.evaluate(() => document.dispatchEvent(new Event('verify-camera-track')))
+    await expect(client.locator('html')).toHaveAttribute('data-camera-state', 'ended')
+  } finally {
+    await client.close()
     await tools.getByRole('button', { name: 'Stop broadcast', exact: true }).click()
   }
 })

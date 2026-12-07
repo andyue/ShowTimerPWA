@@ -1,9 +1,11 @@
+import { clientPath } from './ClientLink'
+
 export function canReceivePush() {
   return window.isSecureContext && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
 }
 
-export async function prepareViewerPush() {
-  const registration = await navigator.serviceWorker.register(import.meta.env.BASE_URL + 'showtimer-push.js')
+export async function prepareViewerPush(client = false) {
+  const registration = await navigator.serviceWorker.register(import.meta.env.BASE_URL + 'showtimer-push.js', client ? { scope: clientPath() } : undefined)
   if (registration.active) return registration
   const worker = registration.installing ?? registration.waiting
   if (!worker) throw new Error('Notification service is unavailable.')

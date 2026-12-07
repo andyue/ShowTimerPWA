@@ -7,7 +7,7 @@ import ShowTimerEntry from './ShowTimerEntry'
 import './index.css'
 import './App.css'
 
-if (isStaging) document.title = 'ShowTimer 測試版'
+if (isStaging) document.title += ' 測試版'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

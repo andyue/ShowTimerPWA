@@ -6,10 +6,11 @@ import WallClock from '../components/WallClock'
 import ViewerQMarks from '../components/ViewerQMarks'
 import { useEffect, useRef, useState } from 'react'
 import { projectSnapshot, validateSocketUrl, type BroadcastSnapshot } from '../services/Broadcast'
+import { clientPath } from '../services/ClientLink'
 import { canReceivePush, notificationKey, prepareViewerPush } from '../services/ViewerPush'
 import { formatTimerSeconds } from '../services/TimerEngine'
 
-export default function ViewerPage() {
+export default function ViewerPage({ client = false }: { client?: boolean }) {
   const [screenReminder, setScreenReminder] = useState<AttentionEvent | null>(null)
   const [cueReminder, setCueReminder] = useState<AttentionEvent | null>(null)
   const [snapshot, setSnapshot] = useState<BroadcastSnapshot | null>(null)
@@ -58,7 +59,7 @@ export default function ViewerPage() {
           setPushOffered(true)
           if (canReceivePush()) {
             const key = data.pushPublicKey as string
-            prepareViewerPush().then(async registration => {
+            prepareViewerPush(client).then(async registration => {
               const subscription = await registration.pushManager.getSubscription()
               if (stopped || pushSocket.current !== connected) return
               pushSubscription.current = subscription
@@ -122,7 +123,7 @@ export default function ViewerPage() {
     const visible = () => { clearReminders(); if (!document.hidden && ws?.readyState === WebSocket.OPEN) ws.close() }
     document.addEventListener('visibilitychange', visible)
     return () => { stopped = true; pushSocket.current = null; clearReminders(); clearInterval(tick); clearInterval(heartbeat); clearTimeout(reconnect); ws?.close(); document.removeEventListener('visibilitychange', visible) }
-  }, [])
+  }, [client])
   useEffect(() => {
     if (!awake) return
     let lock: WakeLockSentinel | undefined
@@ -190,12 +191,13 @@ export default function ViewerPage() {
     <div className="viewer-controls"><button disabled={!window.isSecureContext} onClick={() => { setAwake(!awake); setWakeStatus('') }}>{awake ? 'Allow screen sleep' : 'Keep screen awake'}</button>
       <button onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {}) }}>Fullscreen</button></div>
     {wakeStatus && <small>{wakeStatus}</small>}
+    {client && <button onClick={() => { location.hash = '' }}>Join another room</button>}
     {pushOffered && (canReceivePush() ? <>
       <button disabled={!pushSetup || pushBusy || !status.startsWith('Synced')} onClick={() => void togglePush()}>
         {pushEnabled ? 'Turn off system notifications' : 'Enable system notifications'}
       </button>
       {pushStatus && <small role="status">{pushStatus}</small>}
-    </> : <small>For notifications on iPhone or iPad, copy this viewer link. Add ShowTimer to the Home Screen, open the app, then paste the link in Tools → Open a viewer link.</small>)}
+    </> : <small>For iPhone or iPad notifications, add {client ? 'ShowTimer Client' : <a href={clientPath()}>ShowTimer Client</a>} to the Home Screen. Open it, then scan or paste this viewer link.</small>)}
     </section>
     <ViewerQMarks reminder={cueReminder} marks={snapshot?.cueMarks} tags={snapshot?.cueTags} scope={`viewer:${new URLSearchParams(location.hash.slice(1)).get("watch")}`} />
   </main>
