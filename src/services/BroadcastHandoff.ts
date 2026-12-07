@@ -6,11 +6,23 @@ import { isValidTimerRun } from './RunValidation'
 
 export const HANDOFF_CAPABILITY = 'handoff-v1'
 
-export interface HandoffPreview {
-  projectName: string
-  segment?: string
-  status: TimerRunState['status']
-  elapsedMs: number
+export function makeHandoffInvitation(id: string, code: string, serviceUrl: string) {
+  const invitation = new URL(location.pathname, location.origin)
+  invitation.hash = new URLSearchParams({ handoff: id + '.' + code, service: serviceUrl }).toString()
+  return invitation.href
+}
+
+export function readHandoffInvitation(value: string, defaultService: string) {
+  let invitation = value.trim()
+  let serviceUrl = defaultService
+  if (invitation.startsWith('https://') || invitation.startsWith('http://')) {
+    const params = new URLSearchParams(new URL(invitation).hash.slice(1))
+    invitation = params.get('handoff') ?? ''
+    serviceUrl = params.get('service') ?? ''
+  }
+  const match = /^([A-Za-z0-9_-]{32})\.([A-Za-z0-9_-]{32})$/.exec(invitation)
+  if (!match || !serviceUrl) throw new Error('Enter the complete handoff invitation from the controller.')
+  return { serviceUrl, id: match[1], code: match[2] }
 }
 
 export interface HandoffState {

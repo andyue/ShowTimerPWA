@@ -1,6 +1,6 @@
 import { storageKey } from '../services/BuildEnvironment'
 import { ATTENTION_CAPABILITY, type AttentionTarget } from '../services/Attention'
-import { HANDOFF_CAPABILITY, readHandoffState, type HandoffPreview, type HandoffState } from '../services/BroadcastHandoff'
+import { HANDOFF_CAPABILITY, readHandoffInvitation, readHandoffState, type HandoffState } from '../services/BroadcastHandoff'
 import { broadcastMessage } from '../services/BroadcastMessages'
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
 import { useShowTimerStore } from './useShowTimerStore'
@@ -42,8 +42,6 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
   const [broadcastStatus, setBroadcastStatus] = useState('Not broadcasting')
   const [supportsHandoff, setSupportsHandoff] = useState(false)
   const [handoffCode, setHandoffCode] = useState<{ code: string; expiresAt: number } | null>(null)
-  const [handoffPreview, setHandoffPreview] = useState<HandoffPreview | null>(null)
-  const [confirmingHandoff, setConfirmingHandoff] = useState(false)
   useEffect(() => {
     if (!handoffCode) return
     const timeout = setTimeout(() => setHandoffCode(null), Math.max(0, handoffCode.expiresAt - Date.now()))
@@ -154,8 +152,8 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
         }
         if (data.type === 'handoff-state-request') sendHandoffState(ws, data.challenge)
         if (data.type === 'handoff-preview' && request?.handoff && !joined.current) {
-          setHandoffPreview(data)
-          setBroadcastStatus('Handoff ready to review.')
+          setBroadcastStatus('Transferring the show…')
+          ws.send(JSON.stringify({ type: 'handoff-confirm' }))
         }
         if (data.type === 'handoff-state' && request?.handoff && !joined.current) {
           try {
@@ -163,8 +161,6 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
             ws.send(JSON.stringify({ type: 'handoff-ready', challenge: data.challenge }))
           } catch {
             terminal = true
-            setHandoffPreview(null)
-            setConfirmingHandoff(false)
             setRequest(null)
             setBroadcastStatus('Could not load the show. The original controller still has control.')
             ws.close()
@@ -180,8 +176,6 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
           saveRoom(localStorage, next)
           setRoom(next)
           setRecoverableRoom(next)
-          setHandoffPreview(null)
-          setConfirmingHandoff(false)
           joined.current = true
           setBroadcastStatus('Broadcasting')
           if (data.capabilities?.includes(ATTENTION_CAPABILITY)) setAttentionStatus('Click the large timer or a Q Mark number to remind viewers.')
@@ -205,8 +199,6 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
           terminal = true; joined.current = false
           const released = data.type === 'handoff-released'
           const message = released ? 'Broadcast handed off. The new controller is live.' : broadcastMessage(data.error)
-          setHandoffPreview(null)
-          setConfirmingHandoff(false)
           setHandoffCode(null)
           const current = roomRef.current
           if (current) {
@@ -229,8 +221,6 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
         if (stopped) return
         joined.current = false; setSupportsAttention(false); setAttention(null); setHandoffCode(null)
         if (!terminal && request?.handoff && !roomRef.current) {
-          setHandoffPreview(null)
-          setConfirmingHandoff(false)
           setRequest(null)
           setBroadcastStatus('Handoff connection closed. Reopen the invitation to try again.')
           return
@@ -321,7 +311,7 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
   return <ConnectionsContext.Provider value={{ room, broadcastStatus, oscStatus,
     canResumeBroadcast: !!recoverableRoom && !room && !handoffBusy,
     handoffAvailable: supportsHandoff && broadcastStatus === 'Broadcasting',
-    handoffBusy, handoffCode, handoffPreview, handoffConfirming: confirmingHandoff,
+    handoffBusy, handoffCode,
     createHandoff: () => {
       if (joined.current) broadcastSocket.current?.send(JSON.stringify({ type: 'handoff-create' }))
     },
@@ -329,28 +319,14 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
       if (joined.current) {
         broadcastSocket.current?.send(JSON.stringify({ type: 'handoff-cancel' }))
         setHandoffCode(null)
-      } else if (handoffBusy && !confirmingHandoff) {
-        setRequest(null)
-        setHandoffPreview(null)
-        setBroadcastStatus('Handoff cancelled.')
       }
     },
-    previewHandoff: (raw, invitation) => {
+    takeOverBroadcast: (raw, invitation) => {
       if (room || request) return
-      const match = /^([A-Za-z0-9_-]{32})\.([A-Za-z0-9_-]{32})$/.exec(invitation.trim())
-      if (!match) {
-        setBroadcastStatus('Enter the complete handoff invitation from the controller.')
-        return
-      }
       try {
-        setRequest({ url: validateSocketUrl(raw), handoff: { id: match[1], code: match[2] } })
+        const { serviceUrl, id, code } = readHandoffInvitation(invitation, raw)
+        setRequest({ url: validateSocketUrl(serviceUrl), handoff: { id, code } })
       } catch (error) { setBroadcastStatus((error as Error).message) }
-    },
-    confirmHandoff: () => {
-      if (!handoffPreview || confirmingHandoff || broadcastSocket.current?.readyState !== WebSocket.OPEN) return
-      setConfirmingHandoff(true)
-      setBroadcastStatus('Transferring the show…')
-      broadcastSocket.current.send(JSON.stringify({ type: 'handoff-confirm' }))
     },
     canSendAttention: supportsAttention && broadcastStatus === 'Broadcasting', attentionStatus, sendAttention,
     startBroadcast: (raw, key, viewerBaseUrl) => {
