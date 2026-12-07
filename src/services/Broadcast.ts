@@ -19,7 +19,7 @@ export interface BroadcastSnapshot {
   currentPauseMs: number
   capturedAtMs: number
 }
-export interface BroadcastRoom { url: string; id: string; hostToken: string; viewerToken: string; viewerBaseUrl?: string }
+export interface BroadcastRoom { url: string; id: string; hostToken: string; viewerToken: string; viewerBaseUrl?: string; viewerServiceUrl?: string }
 
 export function makeSnapshot(project: ShowProject, run: TimerRunState, nowMs: number, offset = 0): BroadcastSnapshot {
   const active = run.status === 'running' || run.status === 'paused'
@@ -71,10 +71,10 @@ export function validateSocketUrl(raw: string, localOnly = false, pageUrl = type
 
 export function viewerUrl(room: BroadcastRoom) {
   const url = new URL(room.viewerBaseUrl || location.href)
-  let service = new URL(room.url)
+  let service = new URL(room.viewerServiceUrl ?? room.url)
   // A local LAN host must advertise its viewer-facing LAN address.
   // A public viewer page must retain the separate cloud sync endpoint.
-  if (room.viewerBaseUrl && service.protocol === 'ws:' && ['127.0.0.1', 'localhost', '[::1]'].includes(service.hostname)) {
+  if (!room.viewerServiceUrl && room.viewerBaseUrl && service.protocol === 'ws:' && ['127.0.0.1', 'localhost', '[::1]'].includes(service.hostname)) {
     service = new URL(room.viewerBaseUrl)
     service.protocol = service.protocol === 'https:' ? 'wss:' : 'ws:'
   }

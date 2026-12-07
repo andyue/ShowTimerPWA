@@ -25,6 +25,7 @@ export interface TimerRunState {
 export interface ShowTimerStoreValue {
   project: ShowProject
   timerRun: TimerRunState
+  restoreBroadcastState: (project: ShowProject, run: TimerRunState) => void
 
   setProjectName: (name: string) => void
 

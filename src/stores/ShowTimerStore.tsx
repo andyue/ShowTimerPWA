@@ -141,7 +141,7 @@ export function ShowTimerProvider({
 
   const savedRunJson = JSON.stringify({ projectId: project.projectId, run: { ...timerRun, nowMs: 0 } })
   useEffect(() => {
-    localStorage.setItem(RUN_STORAGE_KEY, savedRunJson)
+    try { localStorage.setItem(RUN_STORAGE_KEY, savedRunJson) } catch { /* Keep the timer running if storage is full. */ }
   }, [savedRunJson])
 
   function pauseShow() { setTimerRun(current => pauseRun(current, Date.now())) }
@@ -634,6 +634,15 @@ export function ShowTimerProvider({
   const value: ShowTimerStoreValue = {
     project,
     timerRun,
+    restoreBroadcastState: (nextProject, nextRun) => {
+      lastFinishedRun.current = ''
+      setProject(nextProject)
+      setTimerRun(nextRun)
+      try {
+        saveProject(nextProject)
+        localStorage.setItem(RUN_STORAGE_KEY, JSON.stringify({ projectId: nextProject.projectId, run: nextRun }))
+      } catch { /* Keep the transferred show active if local storage is full. */ }
+    },
     setProjectName,
     addAct,
     addIntermission,

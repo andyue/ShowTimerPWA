@@ -176,3 +176,61 @@ test('transient reminders are host-only, limited, and never replay on join', asy
     assert.equal(events.some(event=>event.type==='attention'),false)
   } finally { await service.close() }
 })
+
+test('handoff keeps the original host until state is accepted, rotates its token and consumes the invitation', async () => {
+  const service = createSyncServer({ port: 0 })
+  await once(service.http, 'listening')
+  try {
+    const port = service.http.address().port
+    const original = await connect(port)
+    const replacement = await connect(port)
+    const stranger = await connect(port)
+    let message = next(original, 'created')
+    send(original, { type: 'create' })
+    const room = await message
+    message = next(original, 'published')
+    send(original, { type: 'publish', snapshot })
+    await message
+    message = next(original, 'handoff-code')
+    send(original, { type: 'handoff-create' })
+    const { code } = await message
+    message = next(stranger, 'error')
+    send(stranger, { type: 'handoff-preview', id: room.id, code: room.viewerToken })
+    assert.match((await message).error, /Invalid or expired/)
+    message = next(replacement, 'handoff-preview')
+    send(replacement, { type: 'handoff-preview', id: room.id, code })
+    assert.equal((await message).projectName, snapshot.projectName)
+    assert.equal(service.rooms.get(room.id).hostToken, room.hostToken)
+    message = next(original, 'handoff-state-request')
+    send(replacement, { type: 'handoff-confirm' })
+    let { challenge } = await message
+    message = next(replacement, 'handoff-state')
+    send(original, { type: 'handoff-state', challenge, state: { project: 'private' } })
+    assert.deepEqual((await message).state, { project: 'private' })
+    message = next(original, 'published')
+    send(original, { type: 'publish', snapshot: { ...snapshot, elapsedMs: 6000 } })
+    await message
+    message = next(original, 'handoff-state-request')
+    send(replacement, { type: 'handoff-ready', challenge })
+    const retry = await message
+    assert.notEqual(retry.challenge, challenge)
+    challenge = retry.challenge
+    message = next(replacement, 'handoff-state')
+    send(original, { type: 'handoff-state', challenge, state: { project: 'updated' } })
+    await message
+    const released = next(original, 'handoff-released')
+    message = next(replacement, 'handoff-complete')
+    send(replacement, { type: 'handoff-ready', challenge })
+    const transferred = await message
+    await released
+    assert.equal(transferred.id, room.id)
+    assert.equal(transferred.viewerToken, room.viewerToken)
+    assert.notEqual(transferred.hostToken, room.hostToken)
+    message = next(stranger, 'error')
+    send(stranger, { type: 'join', id: room.id, token: room.hostToken })
+    assert.match((await message).error, /invalid/i)
+    message = next(stranger, 'error')
+    send(stranger, { type: 'handoff-preview', id: room.id, code })
+    assert.match((await message).error, /Invalid or expired/)
+  } finally { await service.close() }
+})

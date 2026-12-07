@@ -5,7 +5,8 @@ import { randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { WebSocketServer, WebSocket } from 'ws'
 
-const capabilities = ['attention-v1']
+const capabilities = ['attention-v1', 'handoff-v1']
+const handoffLifetimeMs = 120_000
 const token = () => randomBytes(24).toString('base64url')
 const send = (ws, value) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(value)) }
 
@@ -62,7 +63,21 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
       updatedAt: room.updatedAt, revision: room.revision }
     for (const viewer of room.viewers) send(viewer, message)
   }
+  function clearHandoff(room, error) {
+    const candidate = room.handoff?.candidate
+    delete room.handoff
+    if (candidate) {
+      send(candidate, { type: 'error', error })
+      candidate.close()
+    }
+  }
+  function requestHandoffState(room) {
+    room.handoff.challenge = token()
+    delete room.handoff.revision
+    send(room.host, { type: 'handoff-state-request', challenge: room.handoff.challenge })
+  }
   function removeRoom(id, room) {
+    clearHandoff(room, 'Broadcast ended')
     for (const ws of [...room.viewers, ...(room.host ? [room.host] : [])]) {
       send(ws, { type: 'ended' }); ws.close(1000, 'Room ended')
     }
@@ -70,6 +85,7 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
   }
   wss.on('connection', ws => {
     let session = null
+    let handoffRoom = null
     let rateStart = Date.now(), count = 0
     ws.alive = true
     ws.on('pong', () => { ws.alive = true })
@@ -81,6 +97,44 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
       if (!message || typeof message !== 'object') return
       const fail = error => send(ws, { type: 'error', error })
       if (message.type === 'ping') return send(ws, { type: 'pong', clientNow: message.clientNow, serverNow: Date.now(), capabilities })
+      if (message.type === 'handoff-preview' && !session && !handoffRoom) {
+        const room = rooms.get(message.id)
+        const offer = room?.handoff
+        if (!offer || offer.expiresAt <= Date.now() || offer.code !== message.code ||
+            room.host?.readyState !== WebSocket.OPEN || !room.snapshot) return fail('Invalid or expired handoff code.')
+        if (offer.candidate) return fail('Another device is already opening this handoff.')
+        offer.candidate = ws
+        handoffRoom = message.id
+        const { projectName, segment, status, elapsedMs } = room.snapshot
+        return send(ws, { type: 'handoff-preview', projectName, segment: segment?.name, status, elapsedMs })
+      }
+      if (handoffRoom) {
+        const room = rooms.get(handoffRoom)
+        const offer = room?.handoff
+        if (!offer || offer.expiresAt <= Date.now() || offer.candidate !== ws ||
+            room.host?.readyState !== WebSocket.OPEN) return fail('Handoff is no longer available.')
+        if (message.type === 'handoff-confirm' && !offer.challenge) return requestHandoffState(room)
+        if (message.type !== 'handoff-ready' || !offer.challenge || message.challenge !== offer.challenge ||
+            offer.revision === undefined) return fail('Invalid handoff confirmation.')
+        if (offer.revision !== room.revision) return requestHandoffState(room)
+
+        const previousHost = room.host
+        const previousToken = room.hostToken
+        room.host = ws
+        room.hostToken = token()
+        try { persist() } catch {
+          room.host = previousHost
+          room.hostToken = previousToken
+          return clearHandoff(room, 'Unable to save the new controller. The original controller still has control.')
+        }
+        session = { id: handoffRoom, role: 'host' }
+        handoffRoom = null
+        delete room.handoff
+        send(ws, { type: 'handoff-complete', id: session.id, hostToken: room.hostToken, viewerToken: room.viewerToken, capabilities })
+        send(previousHost, { type: 'handoff-released' })
+        previousHost.close()
+        return
+      }
       if (message.type === 'create' && !session) {
         if (createKey && message.key !== createKey) return fail('Invalid room creation key')
         if (rooms.size >= 100) return fail('Room limit reached. Try again later.')
@@ -105,6 +159,24 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
       }
       const room = session && rooms.get(session.id)
       if (!room) return fail('Join a room first')
+      if (message.type === 'handoff-create' || message.type === 'handoff-cancel' || message.type === 'handoff-state') {
+        if (session.role !== 'host' || room.host !== ws) return fail('Only the current controller can hand off this room.')
+        if (message.type === 'handoff-create') {
+          clearHandoff(room, 'The controller replaced this handoff code.')
+          room.handoff = { code: token(), expiresAt: Date.now() + handoffLifetimeMs }
+          return send(ws, { type: 'handoff-code', code: room.handoff.code, expiresAt: room.handoff.expiresAt })
+        }
+        if (message.type === 'handoff-cancel') {
+          clearHandoff(room, 'The controller cancelled this handoff.')
+          return
+        }
+        const offer = room.handoff
+        if (!offer || offer.expiresAt <= Date.now() || !offer.candidate ||
+            !offer.challenge || offer.challenge !== message.challenge || offer.revision !== undefined) return
+        if (!message.state || typeof message.state !== 'object') return clearHandoff(room, 'The controller could not send the show state.')
+        offer.revision = room.revision
+        return send(offer.candidate, { type: 'handoff-state', challenge: offer.challenge, state: message.state })
+      }
       if (message.type === 'attention') {
         const reject = error => send(ws, { type: 'attention-error', id: message.id, error })
         if (session.role !== 'host' || room.host !== ws) return reject('Only the controller can send reminders')
@@ -136,13 +208,22 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
         room.snapshot = message.snapshot; room.updatedAt = Date.now(); room.expiresAt = Date.now() + ttlMs; room.revision++
         persist(); broadcast(room); send(ws, { type: 'published', revision: room.revision }); return
       }
-      if (message.type === 'end' && session.role === 'host') removeRoom(session.id, room)
+      if (message.type === 'end' && session.role === 'host' && room.host === ws) removeRoom(session.id, room)
     })
     ws.on('close', () => {
+      const pending = handoffRoom && rooms.get(handoffRoom)?.handoff
+      if (pending?.candidate === ws) {
+        delete pending.candidate
+        delete pending.challenge
+        delete pending.revision
+      }
       const room = session && rooms.get(session.id)
       if (!room) return
-      if (room.host === ws) room.host = null
-      room.viewers.delete(ws); broadcast(room)
+      if (room.host === ws) {
+        room.host = null
+        clearHandoff(room, 'The controller disconnected before the handoff completed.')
+        broadcast(room)
+      } else if (room.viewers.delete(ws)) broadcast(room)
     })
     ws.on('error', () => {})
   })
@@ -151,7 +232,11 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
       if (!ws.alive) ws.terminate()
       else { ws.alive = false; ws.ping() }
     }
-    for (const [id, room] of rooms) if (room.expiresAt < Date.now()) removeRoom(id, room)
+    const now = Date.now()
+    for (const [id, room] of rooms) {
+      if (room.expiresAt < now) removeRoom(id, room)
+      else if (room.handoff?.expiresAt <= now) clearHandoff(room, 'The handoff code expired.')
+    }
   }, 10_000)
   http.listen(port, host)
   return { http, rooms, close: () => { clearInterval(heartbeat); for (const ws of wss.clients) ws.terminate(); wss.close(); return new Promise(resolve => http.close(resolve)) } }

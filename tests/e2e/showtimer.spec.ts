@@ -120,6 +120,52 @@ test('broadcast late join, pause/resume, reconnect and read-only mobile viewer',
   await context.close()
 })
 
+test('live handoff preserves the show and viewer link across two controller devices', async ({ page, browser }) => {
+  await seed(page)
+  const tools = page.locator('.desktop-layout .tools-column')
+  await tools.getByText('Advanced connection settings', { exact: true }).click()
+  await tools.getByLabel('Sync service URL').fill('ws://127.0.0.1:8787')
+  await tools.getByRole('button', { name: 'Start broadcast', exact: true }).click()
+  await expect(tools.getByText('Broadcasting', { exact: true })).toBeVisible()
+  await execute(page, timer(page).getByRole('button', { name: 'Start Act 1' }))
+  await execute(page, timer(page).getByRole('button', { name: 'Pause' }))
+
+  const viewerLink = await tools.getByRole('link', { name: 'Open read-only viewer' }).getAttribute('href')
+  const audience = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  const replacement = await browser.newPage()
+  try {
+    await audience.goto(viewerLink!)
+    await expect(audience.locator('.pause-banner')).toContainText('Show paused')
+    await tools.getByText('Hand off broadcast', { exact: true }).click()
+    await tools.getByRole('button', { name: 'Create handoff invitation' }).click()
+    const invitation = await tools.getByLabel('Handoff invitation').inputValue()
+
+    replacement.on('dialog', dialog => dialog.accept())
+    await replacement.goto('http://127.0.0.1:5173')
+    const nextTools = replacement.locator('.desktop-layout .tools-column')
+    await nextTools.getByText('Advanced connection settings', { exact: true }).click()
+    await nextTools.getByLabel('Sync service URL').fill('ws://127.0.0.1:8787')
+    await nextTools.getByText('Take over a broadcast', { exact: true }).click()
+    await nextTools.getByLabel('Handoff invitation').fill(invitation)
+    await nextTools.getByRole('button', { name: 'Preview takeover' }).click()
+    await expect(nextTools.getByText('Act 1 · paused', { exact: false })).toBeVisible()
+    await expect(tools.getByText('Broadcasting', { exact: true })).toBeVisible()
+
+    await nextTools.getByRole('button', { name: 'Confirm takeover' }).click()
+    await expect(tools.getByText('Broadcast handed off. The new controller is live.')).toBeVisible()
+    await expect(nextTools.getByRole('link', { name: 'Open read-only viewer' })).toHaveAttribute('href', viewerLink!)
+    await expect(timer(replacement).locator('.pause-banner')).toContainText('Show paused')
+    await execute(replacement, timer(replacement).getByRole('button', { name: 'Resume' }))
+    await expect(audience.locator('.pause-banner')).toHaveCount(0)
+    await expect(audience.getByText('Synced · read-only viewer')).toBeVisible()
+    await nextTools.getByRole('button', { name: 'Stop broadcast', exact: true }).click()
+    await expect(audience.getByText('Broadcast ended', { exact: true })).toBeVisible()
+  } finally {
+    await audience.close()
+    await replacement.close()
+  }
+})
+
 test('QLab-style UDP commands control paired browser without duplicate pause or paused next', async ({ page }) => {
   await seed(page)
   const tools = page.locator('.desktop-layout .tools-column')
