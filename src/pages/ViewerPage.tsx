@@ -195,7 +195,7 @@ export default function ViewerPage() {
         {pushEnabled ? 'Turn off system notifications' : 'Enable system notifications'}
       </button>
       {pushStatus && <small role="status">{pushStatus}</small>}
-    </> : <small>For notifications on iPhone or iPad, add ShowTimer to the Home Screen, then open the viewer link from the installed app.</small>)}
+    </> : <small>For notifications on iPhone or iPad, copy this viewer link. Add ShowTimer to the Home Screen, open the app, then paste the link in Tools → Open a viewer link.</small>)}
     </section>
     <ViewerQMarks reminder={cueReminder} marks={snapshot?.cueMarks} tags={snapshot?.cueTags} scope={`viewer:${new URLSearchParams(location.hash.slice(1)).get("watch")}`} />
   </main>

@@ -511,3 +511,28 @@ test('iPhone four defaults, top filter, dropdown multi-select and width-fitted c
     })).toBe(true)
   }
 })
+
+test('opening a viewer link inside the app connects without a page reload', async ({ page, browser }) => {
+  await seed(page)
+  const tools = page.locator('.desktop-layout .tools-column')
+  await tools.getByText('Advanced connection settings', { exact: true }).click()
+  await tools.getByLabel('Sync service URL').fill('ws://127.0.0.1:8787')
+  await tools.getByRole('button', { name: 'Start broadcast', exact: true }).click()
+  const viewerLink = await tools.getByRole('link', { name: 'Open read-only viewer' }).getAttribute('href')
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  try {
+    await phone.goto(new URL(viewerLink!).origin + '/')
+    const tabs = phone.locator('.tab-bar')
+    await tabs.getByRole('button', { name: 'Tools', exact: true }).click()
+    const mobileTools = phone.locator('.mobile-page')
+    await mobileTools.getByText('Open a viewer link', { exact: true }).click()
+    await mobileTools.getByLabel('Viewer link', { exact: true }).fill(viewerLink!)
+    await mobileTools.getByRole('button', { name: 'Open viewer', exact: true }).click()
+    await expect(phone.getByText('Synced · read-only viewer')).toBeVisible()
+    await expect(phone.getByRole('heading', { name: 'Test Show' })).toBeVisible()
+    await expect(tabs).toHaveCount(0)
+  } finally {
+    await phone.close()
+    await tools.getByRole('button', { name: 'Stop broadcast', exact: true }).click()
+  }
+})
