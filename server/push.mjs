@@ -1,3 +1,4 @@
+import { hearsAttention } from './listening.mjs'
 import { createHash } from 'node:crypto'
 
 const supportedHost = hostname =>
@@ -18,13 +19,18 @@ export function readPushSubscription(value) {
   return { endpoint: url.href, keys: { p256dh, auth } }
 }
 
-export function broadcastNotifications(previous, current) {
+export function broadcastNotifications(previous, current, listening) {
   const messages = []
   const alarm = current.attention
-  if (alarm?.phase === 'active' &&
-      (previous?.attention?.phase !== 'active' || previous.attention.cueMarkId !== alarm.cueMarkId)) {
+  const before = previous?.attention
+  const heardBefore = hearsAttention(listening, before, previous)
+  const hearNow = hearsAttention(listening, alarm, current)
+  if (alarm?.phase === 'active' && hearNow &&
+      (before?.phase !== 'active' || before.cueMarkId !== alarm.cueMarkId || !heardBefore)) {
     messages.push({ group: 'alarm', body: 'Q Alarm started.' })
-  } else if (alarm?.phase === 'complete' && previous?.attention?.phase === 'active') {
+  } else if ((alarm?.phase === 'complete' && hearNow && before?.phase === 'active') ||
+      (before?.phase === 'active' && heardBefore && (!alarm || !hearNow))) {
+    // Switching from a selected Q to an unselected Q clears the old audience.
     messages.push({ group: 'alarm', body: 'Q Alarm cleared.' })
   }
 

@@ -1400,3 +1400,10 @@ button.cue-reminder-trigger { min-width: 2rem; min-height: 2rem; }
 @media (max-width: 900px) {
   .mobile-page .timer-action-bar .guarded-slide { flex: none; width: 100%; box-sizing: border-box; }
 }
+
+.listening-controls { max-width: 100%; border: 1px solid #666; border-radius: 10px; padding: 12px; text-align: left; }
+.listening-controls small { display: block; margin-top: 8px; }
+.listening-options { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+.listening-options label { display: flex; align-items: center; gap: 6px; min-height: 40px; cursor: pointer; }
+.listening-options input { width: 20px; height: 20px; margin: 0; accent-color: #72d69b; }
+.listening-options i { width: 12px; height: 12px; border-radius: 50%; }

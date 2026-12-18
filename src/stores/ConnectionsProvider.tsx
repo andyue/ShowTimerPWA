@@ -297,13 +297,14 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
   function sendAttention(target: AttentionTarget, cueMarkId?: string) {
     const socket = broadcastSocket.current
     if (!supportsAttention || !joined.current || socket?.readyState !== WebSocket.OPEN) return
-    if (target === 'cue' && !store.project.cueMarks.some(mark => mark.id === cueMarkId)) return
+    if (target === 'cue' && !store.project.cueMarks.some(mark => mark.id === cueMarkId) &&
+        !(attention?.phase === 'active' && attention.cueMarkId === cueMarkId)) return
     if (socket.bufferedAmount > 256 * 1024) {
       setAttentionStatus('Network busy. Try again.'); return
     }
     const marks = store.project.cueMarks
     const mark = marks.find(mark => mark.id === cueMarkId)
-    setAttention(current => toggleAttention(current, target, cueMarkId, mark?.note ?? '', Date.now() + offset.current))
+    setAttention(current => toggleAttention(current, target, cueMarkId, mark?.note ?? '', Date.now() + offset.current, (mark?.tagIds ?? []).filter(id => store.project.cueTags?.some(tag => tag.id === id))))
     setAttentionStatus('Click GO, the large timer or the same Mark number to finish the reminder.')
   }
 
@@ -367,6 +368,6 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
     },
     disconnectOsc: () => { setOsc(null); setOscStatus('Disconnected') },
   }}>{children}<AttentionBorder attention={attention} />
-    {attention?.phase === 'active' && <button type="button" className="attention-go" onClick={() => sendAttention('screen')}>GO</button>}
+    {attention?.phase === 'active' && <button type="button" className="attention-go" onClick={() => sendAttention(attention.cueMarkId ? 'cue' : 'screen', attention.cueMarkId)}>GO</button>}
   </ConnectionsContext.Provider>
 }

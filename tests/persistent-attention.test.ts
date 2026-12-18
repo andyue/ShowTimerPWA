@@ -13,7 +13,12 @@ test('screen and cue reminders stop, switch, and can restart during green', () =
  const done = toggleAttention(other, 'cue', 'cue-2', '', 400)
  assert.equal(done.until, 4400)
  assert.equal(done.note, 'Sound GO')
- assert.equal(toggleAttention(cue, 'screen', undefined, '', 500).phase, 'complete')
+ const clockDone = toggleAttention(cue, 'screen', undefined, '', 500)
+ assert.equal(clockDone.phase, 'complete')
+ assert.equal(clockDone.target, 'screen')
+ const tagged = toggleAttention(null, 'cue', 'cue-1', 'GO', 100, ['lights'])
+ assert.deepEqual(tagged.tagIds, ['lights'])
+ assert.deepEqual(toggleAttention(tagged, 'cue', 'cue-1', 'GO', 200, ['sound']).tagIds, ['lights'])
  assert.equal(toggleAttention(done, 'screen', undefined, '', 600).phase, 'active')
 })
 test('drag inserts at target and preserves notes and intermediate order', () => {

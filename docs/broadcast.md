@@ -131,3 +131,27 @@ GitHub Pages 部署完成後，手機可開啟 [ShowTimer 測試版](https://and
 ## ShowTimer Client PWA
 
 在手機瀏覽器開啟 [ShowTimer Client 測試版](https://andyue.github.io/ShowTimerPWA/staging/client/)，再加入主畫面。Client 首頁可按 **Scan QR code** 開啟相機，或貼上從 LINE 等通訊軟體收到的完整觀看網址。加入房間後會留在 Client 內，並可點 **Enable system notifications** 訂閱通知。需要換房時按 **Join another room**。測試站仍需要手機連上 Tailscale。
+
+## Client：選擇聆聽 Q Mark 群組
+
+Client 加入房間後，`Listen to Q groups` 可多選 Q Mark 顏色標籤，或選 `Listen to all`。預設全部聽；多選採符合任一標籤即接收，同一提醒不會因多個標籤重複發送。`Untagged` 代表無標籤 Q。取消所有群組代表不收 Q 提醒，仍接收全體大時鐘提醒。Q 清單的顯示篩選與聆聽選擇分開。
+
+- Master 點大時鐘的啟動與解除屬全體提醒，不受群組選擇影響。
+- 點 Q 編號的提醒依群組接收；同一 Q 或 GO 解除時使用啟動時的群組。若提醒中修改／刪除 Q 標籤，原接收群組仍能收到解除。
+- 切換到另一組的 Q 時，原組背景通知會收到解除，新組收到啟動；前景移除不屬於自己的 Q 提示。
+- Act 開始、中場開始與最後一分鐘等既有全體時間通知維持不變。
+- 群組設定按伺服器與房間保存。未開啟系統通知時保存在瀏覽器；開啟後以伺服器保存並確認的訂閱設定為準。修改等待確認期間不可再次操作；中斷／逾時會重新連線核對。共用同一推播訂閱的分頁會同步已確認設定。
+- 被刪除的已選群組會顯示提示，不會自動變成全部聽；可以手動改選或按全部聽。
+- 新 Master 會在提醒中記錄 `target` 與當次 `tagIds`。舊 Master 未帶此資訊時以 Q 查找群組，但無法辨識帶 Q ID 的解除究竟來自大時鐘或 GO。因此完整規則需 Master、Client 與廣播服務一起更新。
+- 後端需宣告 `push-groups-v1`。舊後端仍支援全部聽；Client 不會對不支援群組的伺服器假裝已啟用背景群組篩選。
+
+此篩選控制提醒，不是資料權限：Client 仍收到完整廣播快照。已交給系統推播服務的通知可能延遲到達，修改群組無法撤回已送出的通知。實際鎖屏通知仍需裝置授權並受作業系統送達機制影響。
+
+### 部署與回復（此次尚未執行）
+
+1. 保留現有映像及 Compose override，備份廣播 rooms 資料與設定，不在輸出顯示憑證。
+2. 新廣播映像需包含 `server/listening.mjs`、`server/push.mjs`、`server/sync.mjs`。先在獨立測試環境執行 `node --test tests/listening.test.mjs tests/network.test.mjs`。
+3. 取得正式容器更新／重啟同意後，僅替換 ShowTimer sync 的映像；沿用既有資料卷、VAPID 設定及網路。後端先更新，舊版 Client 訂閱仍預設全部聽。
+4. 再發布新版 Master／Client PWA，並提供同步修改的 Desktop。請現有 Master 重新載入／重開以取得全體時鐘標記。
+5. 以兩台實機驗證不同組、重疊多選、全部聽、未分類、GO／大時鐘解除、切換 App、鎖屏及重新連線。程式測試以推播出口替身驗證接收對象，不能替代 APNs／FCM 的實機送達測試。
+6. 如需回復，先告知使用者暫時改為全部聽，再回復前端與既有 sync 映像；舊服務不支援群組篩選。一般映像回復可沿用 rooms 資料（舊版忽略額外 listening 欄位），不應覆蓋部署後的新房間／訂閱資料。

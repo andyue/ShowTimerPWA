@@ -1,3 +1,6 @@
+import ListeningControls from '../components/ListeningControls'
+import { useListening } from '../services/useListening'
+import { hearsAttention, readListening, type Listening } from '../../server/listening.mjs'
 import { parseAttention, rememberAttention, SCREEN_REMINDER_MS, CUE_REMINDER_MS, type AttentionEvent } from '../services/Attention'
 import { broadcastMessage } from '../services/BroadcastMessages'
 import AttentionBorder from '../components/AttentionBorder'
@@ -11,6 +14,8 @@ import { canReceivePush, notificationKey, prepareViewerPush } from '../services/
 import { formatTimerSeconds } from '../services/TimerEngine'
 
 export default function ViewerPage({ client = false }: { client?: boolean }) {
+  const params = new URLSearchParams(location.hash.slice(1))
+  const [listening, saveListening] = useListening(`${params.get('service')}:${params.get('watch')}`)
   const [screenReminder, setScreenReminder] = useState<AttentionEvent | null>(null)
   const [cueReminder, setCueReminder] = useState<AttentionEvent | null>(null)
   const [snapshot, setSnapshot] = useState<BroadcastSnapshot | null>(null)
@@ -24,6 +29,7 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
   const [pushOffered, setPushOffered] = useState(false)
   const [pushEnabled, setPushEnabled] = useState(false)
   const [pushBusy, setPushBusy] = useState(false)
+  const [groupPushSupported, setGroupPushSupported] = useState(false)
   const [pushStatus, setPushStatus] = useState('')
   useEffect(() => {
     const params = new URLSearchParams(location.hash.slice(1))
@@ -53,6 +59,7 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
         if (stopped) return
         let data
         try { data = JSON.parse(e.data) } catch { return }
+        if (data.type === 'joined') setGroupPushSupported(data.capabilities?.includes('push-groups-v1') === true)
         if (data.type === 'joined' && typeof data.pushPublicKey === 'string') {
           const connected = ws
           pushSocket.current = connected
@@ -72,6 +79,7 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
         }
         if (data.type === 'push-status') {
           setPushEnabled(data.subscribed === true)
+          if (data.subscribed === true) saveListening(readListening(data.listening) ?? { mode: 'all', tagIds: [], untagged: false })
           setPushBusy(false)
           setPushStatus(data.subscribed ? 'System notifications on for this broadcast.' : '')
         }
@@ -123,7 +131,7 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
     const visible = () => { clearReminders(); if (!document.hidden && ws?.readyState === WebSocket.OPEN) ws.close() }
     document.addEventListener('visibilitychange', visible)
     return () => { stopped = true; pushSocket.current = null; clearReminders(); clearInterval(tick); clearInterval(heartbeat); clearTimeout(reconnect); ws?.close(); document.removeEventListener('visibilitychange', visible) }
-  }, [client])
+  }, [client, saveListening])
   useEffect(() => {
     if (!awake) return
     let lock: WakeLockSentinel | undefined
@@ -142,6 +150,23 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
     document.addEventListener('visibilitychange', request)
     return () => { stopped = true; void lock?.release(); document.removeEventListener('visibilitychange', request) }
   }, [awake])
+  useEffect(() => {
+    if (!pushBusy) return
+    const timeout = setTimeout(() => {
+      setPushStatus('Settings not confirmed. Reconnecting to check the saved settings…')
+      pushSocket.current?.close()
+      setPushBusy(false)
+    }, 8000)
+    return () => clearTimeout(timeout)
+  }, [pushBusy])
+  function changeListening(value: Listening) {
+    if (!pushEnabled) { saveListening(value); return }
+    const socket = pushSocket.current
+    if (!groupPushSupported || pushBusy || socket?.readyState !== WebSocket.OPEN || !pushSubscription.current) return
+    setPushBusy(true)
+    setPushStatus('Saving listening groups…')
+    socket.send(JSON.stringify({ type: 'push-preferences', subscription: pushSubscription.current, listening: value }))
+  }
   async function togglePush() {
     const socket = pushSocket.current
     if (!pushSetup || socket?.readyState !== WebSocket.OPEN) return
@@ -160,7 +185,7 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
         pushSubscription.current = subscription
       }
       if (!subscription || socket.readyState !== WebSocket.OPEN) throw new Error('Reconnect to the broadcast and try again.')
-      socket.send(JSON.stringify({ type: pushEnabled ? 'push-unsubscribe' : 'push-subscribe', subscription, link: location.href }))
+      socket.send(JSON.stringify({ type: pushEnabled ? 'push-unsubscribe' : 'push-subscribe', subscription, link: location.href, listening }))
     } catch (error) {
       setPushBusy(false)
       setPushStatus(error instanceof Error && error.name === 'Error' ? error.message : 'Notification permission or the push service is unavailable.')
@@ -170,7 +195,7 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
   const elapsed = (times?.elapsedMs ?? 0) / 1000
   const display = snapshot?.segment?.type === 'intermission' ? Math.max(0, snapshot.segment.plannedSeconds - Math.floor(elapsed)) : elapsed
   const persistent = status.startsWith('Synced') && snapshot && clock.now + clock.offset - snapshot.capturedAtMs < 10000 ? snapshot.attention : null
-  const attention = persistent && (persistent.phase === 'active' || (persistent.until ?? 0) > clock.now + clock.offset) ? persistent : null
+  const attention = persistent && hearsAttention(listening, persistent, snapshot) && (persistent.phase === 'active' || (persistent.until ?? 0) > clock.now + clock.offset) ? persistent : null
   if (attention?.cueMarkId) return <main className="viewer-note-only">
     <AttentionBorder attention={attention} />
     <div className="viewer-cue-note">{attention.note}</div>
@@ -191,14 +216,16 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
     <div className="viewer-controls"><button disabled={!window.isSecureContext} onClick={() => { setAwake(!awake); setWakeStatus('') }}>{awake ? 'Allow screen sleep' : 'Keep screen awake'}</button>
       <button onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {}) }}>Fullscreen</button></div>
     {wakeStatus && <small>{wakeStatus}</small>}
+    <ListeningControls preference={listening} tags={snapshot?.cueTags} onChange={changeListening} disabled={pushBusy || (pushEnabled && (!groupPushSupported || !status.startsWith('Synced')))} />
     {client && <button onClick={() => { location.hash = '' }}>Join another room</button>}
+    {pushOffered && !groupPushSupported && <small role="status">This server needs an update for grouped system notifications. All-listening notifications remain available.</small>}
     {pushOffered && (canReceivePush() ? <>
-      <button disabled={!pushSetup || pushBusy || !status.startsWith('Synced')} onClick={() => void togglePush()}>
+      <button disabled={!pushSetup || pushBusy || !status.startsWith('Synced') || (!pushEnabled && listening.mode === 'groups' && !groupPushSupported)} onClick={() => void togglePush()}>
         {pushEnabled ? 'Turn off system notifications' : 'Enable system notifications'}
       </button>
       {pushStatus && <small role="status">{pushStatus}</small>}
     </> : <small>For iPhone or iPad notifications, add {client ? 'ShowTimer Client' : <a href={clientPath()}>ShowTimer Client</a>} to the Home Screen. Open it, then scan or paste this viewer link.</small>)}
     </section>
-    <ViewerQMarks reminder={cueReminder} marks={snapshot?.cueMarks} tags={snapshot?.cueTags} scope={`viewer:${new URLSearchParams(location.hash.slice(1)).get("watch")}`} />
+    <ViewerQMarks reminder={cueReminder && hearsAttention(listening, cueReminder, snapshot) ? cueReminder : null} marks={snapshot?.cueMarks} tags={snapshot?.cueTags} scope={`viewer:${new URLSearchParams(location.hash.slice(1)).get("watch")}`} />
   </main>
 }

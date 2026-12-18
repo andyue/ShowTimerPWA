@@ -1,3 +1,4 @@
+import { readListening } from './listening.mjs'
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { createServer } from 'node:http'
@@ -25,19 +26,31 @@ export function validCueMarks(marks) {
   })
 }
 
+const validIds = ids => Array.isArray(ids) && ids.length <= 32 && ids.every(id => typeof id === 'string' && id.length > 0 && id.length <= 200)
+function validAudience(s) {
+  if (s.cueMarks?.some(mark => mark.tagIds !== undefined && !validIds(mark.tagIds))) return false
+  if (s.cueTags !== undefined && (!Array.isArray(s.cueTags) || s.cueTags.length > 32 ||
+      s.cueTags.some(tag => !tag || typeof tag.id !== 'string'))) return false
+  const a = s.attention
+  return a == null || (typeof a === 'object' && ['active', 'complete'].includes(a.phase) &&
+    (a.target === undefined || ['screen', 'cue'].includes(a.target)) &&
+    (a.target !== 'cue' || typeof a.cueMarkId === 'string') &&
+    (a.cueMarkId === undefined || (typeof a.cueMarkId === 'string' && a.cueMarkId.length > 0 && a.cueMarkId.length <= 200)) &&
+    (a.tagIds === undefined || validIds(a.tagIds)))
+}
 export function validSnapshot(s) {
   if (!s || typeof s.projectName !== 'string' || s.projectName.length > 500 ||
       !['idle', 'running', 'paused', 'finished'].includes(s.status) ||
       !Number.isFinite(s.elapsedMs) || s.elapsedMs < 0 ||
       !Number.isFinite(s.pausedMs) || s.pausedMs < 0 ||
       !Number.isFinite(s.currentPauseMs) || s.currentPauseMs < 0 ||
-      !Number.isFinite(s.capturedAtMs) || typeof s.nextSegmentName !== 'string' || !validCueMarks(s.cueMarks)) return false
+      !Number.isFinite(s.capturedAtMs) || typeof s.nextSegmentName !== 'string' || !validCueMarks(s.cueMarks) || !validAudience(s)) return false
   return s.segment === null || (s.segment && typeof s.segment.name === 'string' && s.segment.name.length <= 500 &&
     ['act', 'intermission'].includes(s.segment.type) && Number.isFinite(s.segment.plannedSeconds) && s.segment.plannedSeconds >= 0)
 }
 
 export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['http://localhost:5173', 'http://127.0.0.1:5173', 'https://andyue.github.io'], createKey = '', handleRequest, allowRequest = () => true, dataFile = '', ttlMs = 24 * 3600_000, push } = {}) {
-  const capabilities = ['attention-v1', 'handoff-v1', ...(push ? ['push-v1'] : [])]
+  const capabilities = ['attention-v1', 'handoff-v1', ...(push ? ['push-v1', 'push-groups-v1'] : [])]
   const rooms = new Map()
   if (dataFile && existsSync(dataFile)) {
     for (const [id, saved] of JSON.parse(readFileSync(dataFile, 'utf8'))) {
@@ -161,13 +174,27 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
       }
       const room = session && rooms.get(session.id)
       if (!room) return fail('Join a room first')
-      if (['push-status', 'push-subscribe', 'push-unsubscribe'].includes(message.type)) {
+      if (['push-status', 'push-subscribe', 'push-unsubscribe', 'push-preferences'].includes(message.type)) {
         const error = reason => send(ws, { type: 'push-error', reason })
         if (!push || session.role !== 'viewer') return error('Notifications are unavailable.')
         const subscription = readPushSubscription(message.subscription)
         if (!subscription) return error('This browser’s push service is unavailable.')
         const { endpoint } = subscription
+        const existing = room.subscriptions.get(endpoint)
+        if (existing && (existing.subscription.keys.auth !== subscription.keys.auth ||
+            existing.subscription.keys.p256dh !== subscription.keys.p256dh)) return error('Invalid subscription keys.')
+        ws.pushEndpoint = endpoint
+        if (message.type === 'push-preferences') {
+          const entry = room.subscriptions.get(endpoint)
+          const listening = readListening(message.listening)
+          if (!entry || !listening || message.listening === undefined) return error('Invalid listening settings or subscription.')
+          const previous = entry.listening
+          entry.listening = listening
+          try { persist() } catch { entry.listening = previous; return error('Could not save listening settings.') }
+        }
         if (message.type === 'push-subscribe') {
+          const listening = readListening(message.listening ?? room.subscriptions.get(endpoint)?.listening)
+          if (!listening) return error('Invalid listening settings.')
           if (!room.subscriptions.has(endpoint) && room.subscriptions.size >= 100) {
             return error('This room has reached its notification subscription limit.')
           }
@@ -179,10 +206,18 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
             if (link.protocol !== 'https:' || link.origin !== request.headers.origin || link.username || link.password ||
                 params.get('watch') !== session.id || params.get('token') !== room.viewerToken) throw new Error()
           } catch { return error('Invalid notification link.') }
-          room.subscriptions.set(endpoint, { subscription, link: link.href })
-          persist()
+          const previous = room.subscriptions.get(endpoint)
+          room.subscriptions.set(endpoint, { subscription, link: link.href, listening })
+          try { persist() } catch {
+            if (previous) room.subscriptions.set(endpoint, previous)
+            else room.subscriptions.delete(endpoint)
+            return error('Could not save notifications.')
+          }
         } else if (message.type === 'push-unsubscribe' && room.subscriptions.delete(endpoint)) persist()
-        return send(ws, { type: 'push-status', subscribed: room.subscriptions.has(endpoint) })
+        const result = { type: 'push-status', subscribed: room.subscriptions.has(endpoint), listening: readListening(room.subscriptions.get(endpoint)?.listening) }
+        if (message.type === 'push-status') send(ws, result)
+        else for (const viewer of room.viewers) if (viewer.pushEndpoint === endpoint) send(viewer, result)
+        return
       }
       if (message.type === 'handoff-create' || message.type === 'handoff-cancel' || message.type === 'handoff-state') {
         if (session.role !== 'host' || room.host !== ws) return fail('Only the current controller can hand off this room.')
@@ -230,11 +265,11 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
       if (message.type === 'publish') {
         if (session.role !== 'host' || room.host !== ws) return fail('Viewers cannot control broadcasts')
         if (!validSnapshot(message.snapshot)) return fail('Invalid broadcast data')
-        const notifications = push && room.subscriptions.size ? broadcastNotifications(room.snapshot, message.snapshot) : []
+        const previousSnapshot = room.snapshot
         room.snapshot = message.snapshot; room.updatedAt = Date.now(); room.expiresAt = Date.now() + ttlMs; room.revision++
         persist(); broadcast(room); send(ws, { type: 'published', revision: room.revision })
-        for (const notification of notifications) {
-          for (const [endpoint, entry] of room.subscriptions) {
+        for (const [endpoint, entry] of push ? room.subscriptions : []) {
+          for (const notification of broadcastNotifications(previousSnapshot, message.snapshot, entry.listening)) {
             void push.send(entry.subscription, {
               body: notification.body,
               tag: session.id + '-' + notification.group,
