@@ -147,7 +147,7 @@ Client 加入房間後，`Listen to Q groups` 可多選 Q Mark 顏色標籤，�
 
 此篩選控制提醒，不是資料權限：Client 仍收到完整廣播快照。已交給系統推播服務的通知可能延遲到達，修改群組無法撤回已送出的通知。實際鎖屏通知仍需裝置授權並受作業系統送達機制影響。
 
-### 部署與回復（此次尚未執行）
+### 部署與回復
 
 1. 保留現有映像及 Compose override，備份廣播 rooms 資料與設定，不在輸出顯示憑證。
 2. 新廣播映像需包含 `server/listening.mjs`、`server/push.mjs`、`server/sync.mjs`。先在獨立測試環境執行 `node --test tests/listening.test.mjs tests/network.test.mjs`。
@@ -155,3 +155,5 @@ Client 加入房間後，`Listen to Q groups` 可多選 Q Mark 顏色標籤，�
 4. 再發布新版 Master／Client PWA，並提供同步修改的 Desktop。請現有 Master 重新載入／重開以取得全體時鐘標記。
 5. 以兩台實機驗證不同組、重疊多選、全部聽、未分類、GO／大時鐘解除、切換 App、鎖屏及重新連線。程式測試以推播出口替身驗證接收對象，不能替代 APNs／FCM 的實機送達測試。
 6. 如需回復，先告知使用者暫時改為全部聽，再回復前端與既有 sync 映像；舊服務不支援群組篩選。一般映像回復可沿用 rooms 資料（舊版忽略額外 listening 欄位），不應覆蓋部署後的新房間／訂閱資料。
+
+2026-12-18：Dell sync 已更新為 `showtimer-trial-sync:release-b9f01b4`。備份位於 `/home/abe/server/showtimer-trial/backups/listening-20261218/`，候選建置來源位於 `/home/abe/server/showtimer-releases/listening-20261218/`。獨立容器測試與正式健康檢查通過，8 個既有房間保留；其他容器的 ID、啟動時間與重啟次數未變。
