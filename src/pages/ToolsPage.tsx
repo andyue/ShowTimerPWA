@@ -1,3 +1,4 @@
+import { useActionMode, setActionMode } from '../services/ActionMode'
 import { CueTagManager } from '../components/CueTags'
 import ConnectionsPanel from '../components/ConnectionsPanel'
 import {
@@ -9,6 +10,7 @@ import {
 import { useShowTimerStore } from '../stores/useShowTimerStore'
 
 export default function ToolsPage() {
+  const actionMode = useActionMode()
   const {
     project,
     timerRun,
@@ -138,6 +140,17 @@ export default function ToolsPage() {
       </header>
 
       <div className="page-content tool-content">
+        <section className="tool-section">
+          <h2>Timer controls</h2>
+          <label className="field">
+            <span>Slide or not</span>
+            <select value={actionMode} onChange={event => setActionMode(event.target.value === 'slide' ? 'slide' : 'click')}>
+              <option value="click">No slide — click and confirm</option>
+              <option value="slide">Slide to confirm</option>
+            </select>
+          </label>
+          <p className="section-note">Applies to Start, Pause, Resume, Next, Finish and Reset Run. Saved in this browser; does not change with screen size.</p>
+        </section>
         <section className="tool-section">
           <h2>Show File</h2>
 

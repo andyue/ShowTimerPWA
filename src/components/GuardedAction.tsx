@@ -1,11 +1,7 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
 
-const mobileQuery = '(max-width: 900px)'
-function subscribe(onChange: () => void) {
-  const query = window.matchMedia(mobileQuery)
-  query.addEventListener('change', onChange)
-  return () => query.removeEventListener('change', onChange)
-}
+import { useActionMode } from '../services/ActionMode'
+
 interface Props {
   children: string
   className: string
@@ -16,11 +12,11 @@ interface Props {
 }
 
 export default function GuardedAction(props: Props) {
-  const mobile = useSyncExternalStore(subscribe, () => window.matchMedia(mobileQuery).matches, () => false)
-  return <ActionControl key={String(mobile)} {...props} mobile={mobile} />
+  const mode = useActionMode()
+  return <ActionControl key={mode} {...props} slide={mode === 'slide'} />
 }
 
-function ActionControl({ children: label, className, disabled, onClick, confirmation, mobile }: Props & { mobile: boolean }) {
+function ActionControl({ children: label, className, disabled, onClick, confirmation, slide }: Props & { slide: boolean }) {
   const track = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: number; start: number; distance: number } | null>(null)
   const [offset, setOffset] = useState(0)
@@ -64,7 +60,7 @@ function ActionControl({ children: label, className, disabled, onClick, confirma
     cancel()
     if (complete) execute()
   }
-  if (!mobile) return <button type="button" className={className} disabled={disabled} onClick={confirm}>{label}</button>
+  if (!slide) return <button type="button" className={className} disabled={disabled} onClick={confirm}>{label}</button>
   return <div ref={track} className={`guarded-slide ${className}`} data-disabled={disabled || undefined}>
     <span className="guarded-slide-label">{label}<small>Slide fully right, then release</small></span>
     <button
