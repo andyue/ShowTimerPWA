@@ -1,6 +1,6 @@
 import { useConnections } from '../stores/ConnectionsContext'
 import MarkTimeEditor from '../components/MarkTimeEditor'
-import FitTime from '../components/FitTime'
+import ScreenReminderClock from '../components/ScreenReminderClock'
 import { useTagFilter } from '../services/useTagFilter'
 import WallClock from '../components/WallClock'
 import { TagChoices, TagDropdown } from '../components/CueTags'
@@ -148,9 +148,9 @@ export default function QMarkPage() {
             <strong>{currentSegment.name}{timerRun.status === 'paused' ? ' · Paused' : ''}</strong>
 
             <WallClock />
-            <div className="qmark-live-time">
-              <FitTime>{formatTimerSeconds(displaySeconds)}</FitTime>
-            </div>
+            <ScreenReminderClock className="qmark-live-time">
+              {formatTimerSeconds(displaySeconds)}
+            </ScreenReminderClock>
 
             {currentSegment.type ===
               'intermission' && (
@@ -168,9 +168,7 @@ export default function QMarkPage() {
             <strong>Not Running</strong>
 
             <WallClock />
-            <div className="qmark-live-time muted-time">
-              <FitTime>00:00:00</FitTime>
-            </div>
+            <ScreenReminderClock className="qmark-live-time muted-time">00:00:00</ScreenReminderClock>
           </section>
         )}
 

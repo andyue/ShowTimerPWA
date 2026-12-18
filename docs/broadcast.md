@@ -106,3 +106,28 @@ GitHub Pages 部署完成後，手機可開啟 [ShowTimer 測試版](https://and
 測試版預設使用既有雲端同步服務。若有獨立測試伺服器，將它的公開 `wss://` 網址設成 GitHub Actions repository variable `VITE_STAGING_SYNC_URL`，並在測試伺服器的 `ALLOWED_ORIGINS` 加入 `https://andyue.github.io`。建立房間金鑰保留在服務端，使用時從 Tools 輸入。
 
 在測試版的 Tools 開一個新廣播房間，讓手機掃描觀看 QR Code。確認手機連結在 `/ShowTimerPWA/staging/`，測試開始、暫停、換段，以及切換 App 或鎖屏後回到觀看頁是否恢復同步。
+
+### 主控退出後恢復廣播
+
+同一台主控重新開啟 ShowTimer 時，到 Tools 按 **Resume last broadcast**。只要原房間仍在，觀看端可繼續使用原 QR Code，且不需要再輸入開房金鑰。房間資料保存在同一個瀏覽器設定檔和版本（正式版或測試版）內。**Stop broadcast** 會在連線時結束房間。同步服務重啟時需要持久磁碟上的 `DATA_FILE` 才能保留房間。
+
+## 現場交棒
+
+主控和接手裝置需要使用支援交棒的 ShowTimer 前端，並連線到同一台支援 `handoff-v1` 的同步服務。交棒僅轉移目前房間的主控權限。
+
+1. 原主控在 Tools 的 **Hand off broadcast** 產生邀請，再私下交給下一位操作者。邀請有效兩分鐘，也可以提前取消。原主控在交棒完成前應保持連線。
+2. 接手者在 Tools 選 **Take over a broadcast**，貼上邀請並按 **Take over broadcast**。邀請包含同步網址。接手裝置會載入原演出的專案與執行中的計時，取代目前的本機專案，並直接開始廣播。
+3. 交棒完成後，舊主控憑證失效。觀看端沿用原 QR Code 或連結，不必重新掃碼。
+
+## 觀看端系統通知
+
+具備 Web Push 的同步伺服器可在觀看端切到其他 App 或鎖屏時，發送 Q Alarm 啟動／解除、Act 開始、進入 Intermission 及倒數第一次跨過一分鐘的通知。提醒依當時的演出狀態發送，心跳重複送出同一狀態時不會再通知。推播有效期為 15 秒，接收時間仍取決於手機與網路。
+
+- Android 的支援瀏覽器可在觀看頁點 **Enable system notifications** 並允許通知。
+- iPhone／iPad 請把 ShowTimer 加到主畫面。從主畫面開啟後，在 Tools 的 **Open a viewer link** 貼上同一個測試版觀看連結，再按 **Enable system notifications**。
+- 通知按房間啟用，觀看頁可用 **Turn off system notifications** 關掉該房間的通知。房間結束後，伺服器會清除它的訂閱。開啟通知後，即使觀看端的 WebSocket 暫時離線，伺服器仍可送出推播。
+- 同步服務需設定 `VAPID_SUBJECT`、`VAPID_PUBLIC_KEY`、`VAPID_PRIVATE_KEY`。私鑰只留在伺服器。測試站的 Kubuntu 入口仍限 tailnet 存取；點通知回到觀看頁時，裝置需要能連到該入口。
+
+## ShowTimer Client PWA
+
+在手機瀏覽器開啟 [ShowTimer Client 測試版](https://andyue.github.io/ShowTimerPWA/staging/client/)，再加入主畫面。Client 首頁可按 **Scan QR code** 開啟相機，或貼上從 LINE 等通訊軟體收到的完整觀看網址。加入房間後會留在 Client 內，並可點 **Enable system notifications** 訂閱通知。需要換房時按 **Join another room**。測試站仍需要手機連上 Tailscale。

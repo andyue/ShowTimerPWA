@@ -1,5 +1,6 @@
 import { test, expect, type Page, type Locator } from '@playwright/test'
 import { createSocket } from 'node:dgram'
+import QRCode from 'qrcode'
 
 async function seed(page: import('@playwright/test').Page) {
   page.on('dialog', dialog => dialog.accept())
@@ -97,9 +98,68 @@ test('broadcast late join, pause/resume, reconnect and read-only mobile viewer',
   await execute(page, timer(page).getByRole('button', { name: 'Pause' }))
   await expect(viewer.locator('.pause-banner')).toContainText('Show paused')
   await viewer.screenshot({ path: '/tmp/showtimer-viewer-mobile.png', fullPage: true })
-  await tools.getByRole('button', { name: 'Stop broadcast', exact: true }).click()
+
+  const hostContext = page.context()
+  const hostUrl = page.url()
+  await page.close()
+  await expect(viewer.getByText('Controller offline. Time is approximate.')).toBeVisible()
+  const reopened = await hostContext.newPage()
+  reopened.on('dialog', dialog => dialog.accept())
+  await reopened.goto(hostUrl)
+  const reopenedTools = reopened.locator('.desktop-layout .tools-column')
+  await reopenedTools.getByRole('button', { name: 'Resume last broadcast' }).click()
+  await expect(reopenedTools.getByText('Broadcasting', { exact: true })).toBeVisible()
+  await expect(reopenedTools.getByRole('link', { name: 'Open read-only viewer' })).toHaveAttribute('href', link!)
+  await expect(viewer.getByText('Synced · read-only viewer')).toBeVisible()
+  await expect(viewer.locator('.pause-banner')).toContainText('Show paused')
+  await execute(reopened, timer(reopened).getByRole('button', { name: 'Resume' }))
+  await expect(viewer.locator('.pause-banner')).toHaveCount(0)
+  await reopenedTools.getByRole('button', { name: 'Stop broadcast', exact: true }).click()
   await expect(viewer.getByText('Broadcast ended', { exact: true })).toBeVisible()
+  await reopened.reload()
+  await expect(reopenedTools.getByRole('button', { name: 'Resume last broadcast' })).toHaveCount(0)
   await context.close()
+})
+
+test('live handoff preserves the show and viewer link across two controller devices', async ({ page, browser }) => {
+  await seed(page)
+  const tools = page.locator('.desktop-layout .tools-column')
+  await tools.getByText('Advanced connection settings', { exact: true }).click()
+  await tools.getByLabel('Sync service URL').fill('ws://127.0.0.1:8787')
+  await tools.getByRole('button', { name: 'Start broadcast', exact: true }).click()
+  await expect(tools.getByText('Broadcasting', { exact: true })).toBeVisible()
+  await execute(page, timer(page).getByRole('button', { name: 'Start Act 1' }))
+  await execute(page, timer(page).getByRole('button', { name: 'Pause' }))
+
+  const viewerLink = await tools.getByRole('link', { name: 'Open read-only viewer' }).getAttribute('href')
+  const audience = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  const replacement = await browser.newPage()
+  try {
+    await audience.goto(viewerLink!)
+    await expect(audience.locator('.pause-banner')).toContainText('Show paused')
+    await tools.getByText('Hand off broadcast', { exact: true }).click()
+    await tools.getByRole('button', { name: 'Create handoff invitation' }).click()
+    const invitation = await tools.getByLabel('Handoff invitation').inputValue()
+
+    replacement.on('dialog', dialog => dialog.accept())
+    await replacement.goto('http://127.0.0.1:5173')
+    const nextTools = replacement.locator('.desktop-layout .tools-column')
+    await nextTools.getByText('Take over a broadcast', { exact: true }).click()
+    await nextTools.getByLabel('Handoff invitation').fill(invitation)
+    await expect(tools.getByText('Broadcasting', { exact: true })).toBeVisible()
+    await nextTools.getByRole('button', { name: 'Take over broadcast', exact: true }).click()
+    await expect(tools.getByText('Broadcast handed off. The new controller is live.')).toBeVisible()
+    await expect(nextTools.getByRole('link', { name: 'Open read-only viewer' })).toHaveAttribute('href', viewerLink!)
+    await expect(timer(replacement).locator('.pause-banner')).toContainText('Show paused')
+    await execute(replacement, timer(replacement).getByRole('button', { name: 'Resume' }))
+    await expect(audience.locator('.pause-banner')).toHaveCount(0)
+    await expect(audience.getByText('Synced · read-only viewer')).toBeVisible()
+    await nextTools.getByRole('button', { name: 'Stop broadcast', exact: true }).click()
+    await expect(audience.getByText('Broadcast ended', { exact: true })).toBeVisible()
+  } finally {
+    await audience.close()
+    await replacement.close()
+  }
 })
 
 test('QLab-style UDP commands control paired browser without duplicate pause or paused next', async ({ page }) => {
@@ -450,5 +510,78 @@ test('iPhone four defaults, top filter, dropdown multi-select and width-fitted c
       const digits = el.firstElementChild!.getBoundingClientRect().width
       return digits <= el.clientWidth && digits >= el.clientWidth * 0.94
     })).toBe(true)
+  }
+})
+
+test('opening a viewer link inside the app connects without a page reload', async ({ page, browser }) => {
+  await seed(page)
+  const tools = page.locator('.desktop-layout .tools-column')
+  await tools.getByText('Advanced connection settings', { exact: true }).click()
+  await tools.getByLabel('Sync service URL').fill('ws://127.0.0.1:8787')
+  await tools.getByRole('button', { name: 'Start broadcast', exact: true }).click()
+  const viewerLink = await tools.getByRole('link', { name: 'Open read-only viewer' }).getAttribute('href')
+  const phone = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  try {
+    await phone.goto(new URL(viewerLink!).origin + '/')
+    const tabs = phone.locator('.tab-bar')
+    await tabs.getByRole('button', { name: 'Tools', exact: true }).click()
+    const mobileTools = phone.locator('.mobile-page')
+    await mobileTools.getByText('Open a viewer link', { exact: true }).click()
+    await mobileTools.getByLabel('Viewer link', { exact: true }).fill(viewerLink!)
+    await mobileTools.getByRole('button', { name: 'Open viewer', exact: true }).click()
+    await expect(phone.getByText('Synced · read-only viewer')).toBeVisible()
+    await expect(phone.getByRole('heading', { name: 'Test Show' })).toBeVisible()
+    await expect(tabs).toHaveCount(0)
+  } finally {
+    await phone.close()
+    await tools.getByRole('button', { name: 'Stop broadcast', exact: true }).click()
+  }
+})
+
+test('ShowTimer Client joins an existing room from a pasted link or scanned QR code', async ({ page, browser }) => {
+  await seed(page)
+  const tools = page.locator('.desktop-layout .tools-column')
+  await tools.getByText('Advanced connection settings', { exact: true }).click()
+  await tools.getByLabel('Sync service URL').fill('ws://127.0.0.1:8787')
+  await tools.getByRole('button', { name: 'Start broadcast', exact: true }).click()
+  const link = await tools.getByRole('link', { name: 'Open read-only viewer' }).getAttribute('href')
+  const client = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  try {
+    const entry = new URL('/client/', link!).href
+    await client.addInitScript(dataUrl => {
+      navigator.mediaDevices.getUserMedia = async () => {
+        const image = new Image()
+        image.src = dataUrl
+        await image.decode()
+        const canvas = document.createElement('canvas')
+        canvas.width = image.width
+        canvas.height = image.height
+        const context = canvas.getContext('2d')!
+        context.drawImage(image, 0, 0)
+        const stream = canvas.captureStream(10)
+        setTimeout(() => context.drawImage(image, 0, 0), 100)
+        document.addEventListener('verify-camera-track', () => {
+          document.documentElement.dataset.cameraState = stream.getVideoTracks()[0].readyState
+        })
+        return stream
+      }
+    }, await QRCode.toDataURL(link!, { width: 350 }))
+    await client.goto(entry)
+    const manifest = await client.locator('link[rel="manifest"]').getAttribute('href')
+    const manifestContents = await (await client.request.get(new URL(manifest!, entry).href)).json()
+    expect(manifestContents).toMatchObject({ name: 'ShowTimer Client', start_url: './', scope: './', display: 'standalone' })
+    await client.getByLabel('Paste a viewer link').fill(link!)
+    await client.getByRole('button', { name: 'Join broadcast', exact: true }).click()
+    await expect(client.getByText('Synced · read-only viewer')).toBeVisible()
+    expect(new URL(client.url()).pathname).toBe('/client/')
+
+    await client.getByRole('button', { name: 'Join another room', exact: true }).click()
+    await client.getByRole('button', { name: 'Scan QR code', exact: true }).click()
+    await expect(client.getByText('Synced · read-only viewer')).toBeVisible()
+    await client.evaluate(() => document.dispatchEvent(new Event('verify-camera-track')))
+    await expect(client.locator('html')).toHaveAttribute('data-camera-state', 'ended')
+  } finally {
+    await client.close()
+    await tools.getByRole('button', { name: 'Stop broadcast', exact: true }).click()
   }
 })

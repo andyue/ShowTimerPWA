@@ -91,3 +91,33 @@ test('mobile touch drag preserves notes and saves order', async ({ browser }) =>
  await expect(marks.locator('textarea').last()).toHaveValue('First note')
  await context.close()
 })
+
+test('the Q Marks clock triggers and clears the same screen reminder as Timer', async ({ browser }) => {
+ const host = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+ const viewer = await browser.newPage({ viewport: { width: 390, height: 844 } })
+ try {
+  await host.goto('http://127.0.0.1:8790/')
+  const tabs = host.locator('.tab-bar')
+  const clock = host.locator('.mobile-page').getByRole('button', { name: 'Send screen reminder', exact: true })
+  await tabs.getByRole('button', { name: 'Q Marks', exact: true }).click()
+  await expect(clock).toBeDisabled()
+  await tabs.getByRole('button', { name: 'Tools', exact: true }).click()
+  const tools = host.locator('.mobile-page')
+  await tools.getByRole('button', { name: 'Start LAN broadcast', exact: true }).click()
+  await expect(tools.getByText('Broadcasting', { exact: true })).toBeVisible()
+  const link = await tools.getByRole('link', { name: 'Open read-only viewer' }).getAttribute('href')
+  await viewer.goto(link!)
+  await expect(viewer.getByText('Synced · read-only viewer')).toBeVisible()
+  await tabs.getByRole('button', { name: 'Q Marks', exact: true }).click()
+  await clock.tap()
+  await expect(viewer.locator('.attention-active')).toHaveCount(1)
+  await tabs.getByRole('button', { name: 'Timer', exact: true }).click()
+  await clock.tap()
+  await expect(viewer.locator('.attention-complete')).toHaveCount(1)
+  await tabs.getByRole('button', { name: 'Tools', exact: true }).click()
+  await tools.getByRole('button', { name: 'Stop broadcast', exact: true }).click()
+ } finally {
+  await viewer.close()
+  await host.close()
+ }
+})

@@ -9,7 +9,15 @@ export interface Connections {
   attentionStatus: string
   sendAttention: (target: AttentionTarget, cueMarkId?: string) => void
   startBroadcast: (url: string, key: string, viewerBaseUrl?: string) => void
+  canResumeBroadcast: boolean
+  resumeBroadcast: () => void
   stopBroadcast: () => void
+  handoffAvailable: boolean
+  handoffBusy: boolean
+  handoffCode: { code: string; expiresAt: number } | null
+  createHandoff: () => void
+  cancelHandoff: () => void
+  takeOverBroadcast: (url: string, invitation: string) => void
   oscStatus: string
   connectOsc: (url: string, token: string) => void
   disconnectOsc: () => void

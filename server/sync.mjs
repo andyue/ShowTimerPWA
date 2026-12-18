@@ -4,8 +4,9 @@ import { createServer } from 'node:http'
 import { randomBytes } from 'node:crypto'
 import { pathToFileURL } from 'node:url'
 import { WebSocketServer, WebSocket } from 'ws'
+import { broadcastNotifications, configurePush, readPushSubscription } from './push.mjs'
 
-const capabilities = ['attention-v1']
+const handoffLifetimeMs = 120_000
 const token = () => randomBytes(24).toString('base64url')
 const send = (ws, value) => { if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(value)) }
 
@@ -35,11 +36,12 @@ export function validSnapshot(s) {
     ['act', 'intermission'].includes(s.segment.type) && Number.isFinite(s.segment.plannedSeconds) && s.segment.plannedSeconds >= 0)
 }
 
-export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['http://localhost:5173', 'http://127.0.0.1:5173', 'https://andyue.github.io'], createKey = '', handleRequest, allowRequest = () => true, dataFile = '', ttlMs = 24 * 3600_000 } = {}) {
+export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['http://localhost:5173', 'http://127.0.0.1:5173', 'https://andyue.github.io'], createKey = '', handleRequest, allowRequest = () => true, dataFile = '', ttlMs = 24 * 3600_000, push } = {}) {
+  const capabilities = ['attention-v1', 'handoff-v1', ...(push ? ['push-v1'] : [])]
   const rooms = new Map()
   if (dataFile && existsSync(dataFile)) {
     for (const [id, saved] of JSON.parse(readFileSync(dataFile, 'utf8'))) {
-      if (saved.expiresAt > Date.now()) rooms.set(id, { ...saved, host: null, viewers: new Set() })
+      if (saved.expiresAt > Date.now()) rooms.set(id, { ...saved, host: null, viewers: new Set(), subscriptions: new Map(saved.subscriptions ?? []) })
     }
   }
   function persist() {
@@ -48,6 +50,7 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
     const saved = [...rooms].map(([id, room]) => [id, {
       hostToken: room.hostToken, viewerToken: room.viewerToken, snapshot: room.snapshot,
       revision: room.revision, updatedAt: room.updatedAt, expiresAt: room.expiresAt,
+      subscriptions: [...room.subscriptions],
     }])
     writeFileSync(dataFile + '.tmp', JSON.stringify(saved), { mode: 0o600 })
     renameSync(dataFile + '.tmp', dataFile)
@@ -62,14 +65,29 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
       updatedAt: room.updatedAt, revision: room.revision }
     for (const viewer of room.viewers) send(viewer, message)
   }
+  function clearHandoff(room, error) {
+    const candidate = room.handoff?.candidate
+    delete room.handoff
+    if (candidate) {
+      send(candidate, { type: 'error', error })
+      candidate.close()
+    }
+  }
+  function requestHandoffState(room) {
+    room.handoff.challenge = token()
+    delete room.handoff.revision
+    send(room.host, { type: 'handoff-state-request', challenge: room.handoff.challenge })
+  }
   function removeRoom(id, room) {
+    clearHandoff(room, 'Broadcast ended')
     for (const ws of [...room.viewers, ...(room.host ? [room.host] : [])]) {
       send(ws, { type: 'ended' }); ws.close(1000, 'Room ended')
     }
     rooms.delete(id); persist()
   }
-  wss.on('connection', ws => {
+  wss.on('connection', (ws, request) => {
     let session = null
+    let handoffRoom = null
     let rateStart = Date.now(), count = 0
     ws.alive = true
     ws.on('pong', () => { ws.alive = true })
@@ -81,11 +99,49 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
       if (!message || typeof message !== 'object') return
       const fail = error => send(ws, { type: 'error', error })
       if (message.type === 'ping') return send(ws, { type: 'pong', clientNow: message.clientNow, serverNow: Date.now(), capabilities })
+      if (message.type === 'handoff-preview' && !session && !handoffRoom) {
+        const room = rooms.get(message.id)
+        const offer = room?.handoff
+        if (!offer || offer.expiresAt <= Date.now() || offer.code !== message.code ||
+            room.host?.readyState !== WebSocket.OPEN || !room.snapshot) return fail('Invalid or expired handoff code.')
+        if (offer.candidate) return fail('Another device is already opening this handoff.')
+        offer.candidate = ws
+        handoffRoom = message.id
+        const { projectName, segment, status, elapsedMs } = room.snapshot
+        return send(ws, { type: 'handoff-preview', projectName, segment: segment?.name, status, elapsedMs })
+      }
+      if (handoffRoom) {
+        const room = rooms.get(handoffRoom)
+        const offer = room?.handoff
+        if (!offer || offer.expiresAt <= Date.now() || offer.candidate !== ws ||
+            room.host?.readyState !== WebSocket.OPEN) return fail('Handoff is no longer available.')
+        if (message.type === 'handoff-confirm' && !offer.challenge) return requestHandoffState(room)
+        if (message.type !== 'handoff-ready' || !offer.challenge || message.challenge !== offer.challenge ||
+            offer.revision === undefined) return fail('Invalid handoff confirmation.')
+        if (offer.revision !== room.revision) return requestHandoffState(room)
+
+        const previousHost = room.host
+        const previousToken = room.hostToken
+        room.host = ws
+        room.hostToken = token()
+        try { persist() } catch {
+          room.host = previousHost
+          room.hostToken = previousToken
+          return clearHandoff(room, 'Unable to save the new controller. The original controller still has control.')
+        }
+        session = { id: handoffRoom, role: 'host' }
+        handoffRoom = null
+        delete room.handoff
+        send(ws, { type: 'handoff-complete', id: session.id, hostToken: room.hostToken, viewerToken: room.viewerToken, capabilities })
+        send(previousHost, { type: 'handoff-released' })
+        previousHost.close()
+        return
+      }
       if (message.type === 'create' && !session) {
         if (createKey && message.key !== createKey) return fail('Invalid room creation key')
         if (rooms.size >= 100) return fail('Room limit reached. Try again later.')
         const id = token(), hostToken = token(), viewerToken = token()
-        const room = { hostToken, viewerToken, host: ws, viewers: new Set(), snapshot: null, revision: 0,
+        const room = { hostToken, viewerToken, host: ws, viewers: new Set(), subscriptions: new Map(), snapshot: null, revision: 0,
           updatedAt: Date.now(), expiresAt: Date.now() + ttlMs }
         rooms.set(id, room); persist(); session = { id, role: 'host' }
         return send(ws, { type: 'created', id, hostToken, viewerToken, capabilities })
@@ -99,12 +155,53 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
           send(ws, { type: 'joined', role: 'host', capabilities }); broadcast(room)
         } else if (message.token === room.viewerToken) {
           room.viewers.add(ws); session = { id: message.id, role: 'viewer' }
-          send(ws, { type: 'joined', role: 'viewer', capabilities }); broadcast(room)
+          send(ws, { type: 'joined', role: 'viewer', capabilities, pushPublicKey: push?.publicKey }); broadcast(room)
         } else fail('Invalid viewer link or controller credentials')
         return
       }
       const room = session && rooms.get(session.id)
       if (!room) return fail('Join a room first')
+      if (['push-status', 'push-subscribe', 'push-unsubscribe'].includes(message.type)) {
+        const error = reason => send(ws, { type: 'push-error', reason })
+        if (!push || session.role !== 'viewer') return error('Notifications are unavailable.')
+        const subscription = readPushSubscription(message.subscription)
+        if (!subscription) return error('This browser’s push service is unavailable.')
+        const { endpoint } = subscription
+        if (message.type === 'push-subscribe') {
+          if (!room.subscriptions.has(endpoint) && room.subscriptions.size >= 100) {
+            return error('This room has reached its notification subscription limit.')
+          }
+          let link
+          try {
+            if (typeof message.link !== 'string' || message.link.length > 4096) throw new Error()
+            link = new URL(message.link)
+            const params = new URLSearchParams(link.hash.slice(1))
+            if (link.protocol !== 'https:' || link.origin !== request.headers.origin || link.username || link.password ||
+                params.get('watch') !== session.id || params.get('token') !== room.viewerToken) throw new Error()
+          } catch { return error('Invalid notification link.') }
+          room.subscriptions.set(endpoint, { subscription, link: link.href })
+          persist()
+        } else if (message.type === 'push-unsubscribe' && room.subscriptions.delete(endpoint)) persist()
+        return send(ws, { type: 'push-status', subscribed: room.subscriptions.has(endpoint) })
+      }
+      if (message.type === 'handoff-create' || message.type === 'handoff-cancel' || message.type === 'handoff-state') {
+        if (session.role !== 'host' || room.host !== ws) return fail('Only the current controller can hand off this room.')
+        if (message.type === 'handoff-create') {
+          clearHandoff(room, 'The controller replaced this handoff code.')
+          room.handoff = { code: token(), expiresAt: Date.now() + handoffLifetimeMs }
+          return send(ws, { type: 'handoff-code', code: room.handoff.code, expiresAt: room.handoff.expiresAt })
+        }
+        if (message.type === 'handoff-cancel') {
+          clearHandoff(room, 'The controller cancelled this handoff.')
+          return
+        }
+        const offer = room.handoff
+        if (!offer || offer.expiresAt <= Date.now() || !offer.candidate ||
+            !offer.challenge || offer.challenge !== message.challenge || offer.revision !== undefined) return
+        if (!message.state || typeof message.state !== 'object') return clearHandoff(room, 'The controller could not send the show state.')
+        offer.revision = room.revision
+        return send(offer.candidate, { type: 'handoff-state', challenge: offer.challenge, state: message.state })
+      }
       if (message.type === 'attention') {
         const reject = error => send(ws, { type: 'attention-error', id: message.id, error })
         if (session.role !== 'host' || room.host !== ws) return reject('Only the controller can send reminders')
@@ -133,16 +230,41 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
       if (message.type === 'publish') {
         if (session.role !== 'host' || room.host !== ws) return fail('Viewers cannot control broadcasts')
         if (!validSnapshot(message.snapshot)) return fail('Invalid broadcast data')
+        const notifications = push && room.subscriptions.size ? broadcastNotifications(room.snapshot, message.snapshot) : []
         room.snapshot = message.snapshot; room.updatedAt = Date.now(); room.expiresAt = Date.now() + ttlMs; room.revision++
-        persist(); broadcast(room); send(ws, { type: 'published', revision: room.revision }); return
+        persist(); broadcast(room); send(ws, { type: 'published', revision: room.revision })
+        for (const notification of notifications) {
+          for (const [endpoint, entry] of room.subscriptions) {
+            void push.send(entry.subscription, {
+              body: notification.body,
+              tag: session.id + '-' + notification.group,
+              timestamp: room.updatedAt,
+              link: entry.link,
+            }).catch(error => {
+              if (![404, 410].includes(error.statusCode) || room.subscriptions.get(endpoint) !== entry) return
+              room.subscriptions.delete(endpoint)
+              try { persist() } catch { /* Retry persistence on the next update. */ }
+            })
+          }
+        }
+        return
       }
-      if (message.type === 'end' && session.role === 'host') removeRoom(session.id, room)
+      if (message.type === 'end' && session.role === 'host' && room.host === ws) removeRoom(session.id, room)
     })
     ws.on('close', () => {
+      const pending = handoffRoom && rooms.get(handoffRoom)?.handoff
+      if (pending?.candidate === ws) {
+        delete pending.candidate
+        delete pending.challenge
+        delete pending.revision
+      }
       const room = session && rooms.get(session.id)
       if (!room) return
-      if (room.host === ws) room.host = null
-      room.viewers.delete(ws); broadcast(room)
+      if (room.host === ws) {
+        room.host = null
+        clearHandoff(room, 'The controller disconnected before the handoff completed.')
+        broadcast(room)
+      } else if (room.viewers.delete(ws)) broadcast(room)
     })
     ws.on('error', () => {})
   })
@@ -151,7 +273,11 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
       if (!ws.alive) ws.terminate()
       else { ws.alive = false; ws.ping() }
     }
-    for (const [id, room] of rooms) if (room.expiresAt < Date.now()) removeRoom(id, room)
+    const now = Date.now()
+    for (const [id, room] of rooms) {
+      if (room.expiresAt < now) removeRoom(id, room)
+      else if (room.handoff?.expiresAt <= now) clearHandoff(room, 'The handoff code expired.')
+    }
   }, 10_000)
   http.listen(port, host)
   return { http, rooms, close: () => { clearInterval(heartbeat); for (const ws of wss.clients) ws.terminate(); wss.close(); return new Promise(resolve => http.close(resolve)) } }
@@ -161,6 +287,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (process.env.NODE_ENV === 'production' && !process.env.CREATE_KEY) throw new Error('Production requires CREATE_KEY')
   const service = createSyncServer({ port: Number(process.env.PORT || 8787), host: process.env.HOST || '127.0.0.1',
     origins: (process.env.ALLOWED_ORIGINS || 'https://andyue.github.io,http://localhost:5173,http://127.0.0.1:5173').split(','),
-    createKey: process.env.CREATE_KEY || '', dataFile: process.env.DATA_FILE || '' })
+    createKey: process.env.CREATE_KEY || '', dataFile: process.env.DATA_FILE || '', push: await configurePush(process.env) })
   service.http.on('listening', () => console.log('ShowTimer sync listening', service.http.address()))
 }
