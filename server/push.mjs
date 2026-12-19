@@ -19,6 +19,11 @@ export function readPushSubscription(value) {
   return { endpoint: url.href, keys: { p256dh, auth } }
 }
 
+function cueNote(alarm) {
+  return alarm?.target !== 'screen' && alarm?.cueMarkId && typeof alarm.note === 'string'
+    ? alarm.note.trim() : ''
+}
+
 export function broadcastNotifications(previous, current, listening) {
   const messages = []
   const alarm = current.attention
@@ -27,12 +32,15 @@ export function broadcastNotifications(previous, current, listening) {
   const hearNow = hearsAttention(listening, alarm, current)
   if (alarm?.phase === 'active' && hearNow &&
       (before?.phase !== 'active' || before.cueMarkId !== alarm.cueMarkId || !heardBefore)) {
-    const note = alarm.target !== 'screen' && alarm.cueMarkId && typeof alarm.note === 'string'
-      ? alarm.note.trim() : ''
+    const note = cueNote(alarm)
     messages.push(note ? { group: 'alarm', cueNote: true, body: note }
       : { group: 'alarm', body: 'Q Alarm started.' })
   } else if (alarm?.phase === 'complete' && hearNow && before?.phase === 'active') {
-    messages.push({ group: 'alarm', body: 'GO!' })
+    // A clock GO reaches everyone, even if it completes a group cue.
+    const note = alarm.target !== 'screen' && heardBefore && alarm.cueMarkId === before.cueMarkId
+      ? cueNote(before) : ''
+    messages.push(note ? { group: 'alarm', cueNote: true, body: `GO! ${note}` }
+      : { group: 'alarm', body: 'GO!' })
   } else if (before?.phase === 'active' && heardBefore && (!alarm || !hearNow)) {
     // Switching from a selected Q to an unselected Q clears the old audience.
     messages.push({ group: 'alarm', body: 'Q Alarm cleared.' })

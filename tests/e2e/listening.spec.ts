@@ -79,7 +79,7 @@ test('Client groups agree with background subscriptions and clock always bypasse
     expect(notices.map(n => n.body)).toEqual(['Sound only'])
     await publish({ phase: 'complete', target: 'cue', cueMarkId: 'sound', note: 'Sound only', tagIds: ['sound'], until: Date.now() + 1000 })
     await expect(page.locator('.attention-complete')).toHaveCount(1)
-    expect(notices.at(-1)?.body).toBe('GO!')
+    expect(notices.at(-1)?.body).toBe('GO! Sound only')
     await publish(null)
     await controls.getByLabel('Sound', { exact: true }).click()
     await expect(controls.getByLabel('Sound', { exact: true })).not.toBeChecked()
