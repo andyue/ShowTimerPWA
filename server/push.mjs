@@ -31,8 +31,9 @@ export function broadcastNotifications(previous, current, listening) {
       ? alarm.note.trim() : ''
     messages.push(note ? { group: 'alarm', cueNote: true, body: note }
       : { group: 'alarm', body: 'Q Alarm started.' })
-  } else if ((alarm?.phase === 'complete' && hearNow && before?.phase === 'active') ||
-      (before?.phase === 'active' && heardBefore && (!alarm || !hearNow))) {
+  } else if (alarm?.phase === 'complete' && hearNow && before?.phase === 'active') {
+    messages.push({ group: 'alarm', body: 'GO!' })
+  } else if (before?.phase === 'active' && heardBefore && (!alarm || !hearNow)) {
     // Switching from a selected Q to an unselected Q clears the old audience.
     messages.push({ group: 'alarm', body: 'Q Alarm cleared.' })
   }

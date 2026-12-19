@@ -38,9 +38,9 @@ test('background routing clears the old audience on Q switch, deduplicates, and 
   assert.equal(broadcastNotifications(lights, sound, groups('sound'))[0].body, 'Q Alarm started.')
   const done = { ...sound, attention: { ...sound.attention, phase: 'complete' } }
   assert.deepEqual(broadcastNotifications(sound, done, groups('lights')), [])
-  assert.equal(broadcastNotifications(sound, done, groups('sound'))[0].body, 'Q Alarm cleared.')
+  assert.equal(broadcastNotifications(sound, done, groups('sound'))[0].body, 'GO!')
   const clockClear = { ...done, attention: { ...done.attention, target: 'screen' } }
-  assert.equal(broadcastNotifications(sound, clockClear, groups())[0].body, 'Q Alarm cleared.')
+  assert.equal(broadcastNotifications(sound, clockClear, groups())[0].body, 'GO!')
 })
 
 function response(ws, type) {
