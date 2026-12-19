@@ -232,7 +232,8 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
       {pushStatus && <small role="status">{pushStatus}</small>}
     </> : <small>For iPhone or iPad notifications, add {client ? 'ShowTimer Client' : <a href={clientPath()}>ShowTimer Client</a>} to the Home Screen. Open it, then scan or paste this viewer link.</small>)}
   </>
-  const cue = client && attention?.cueMarkId ? attention : null
+  const cue = client ? attention : null
+  const note = cue?.cueMarkId && cue.target !== 'screen' ? cue.note?.trim() : ''
   return <main className={`viewer-page viewer-with-marks ${client ? 'client-viewer' : ''} ${snapshot?.status === 'paused' ? 'viewer-paused' : ''}`}>
     {screenReminder && <div key={screenReminder.id} className="viewer-screen-reminder" aria-hidden="true" />}
     <AttentionBorder attention={attention ?? null} />
@@ -242,7 +243,9 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
     </ClientTools>}
     {cue && <div className="viewer-note-only client-alarm" role="alert"
       style={{ backgroundColor: `rgb(0 0 0 / ${100 - transparency}%)` }}>
-      <div className="viewer-cue-note">{cue.note}</div>
+      <div key={cue.phase} className="viewer-cue-note" data-phase={cue.phase}>
+        {cue.phase === 'active' ? 'Standby!' : 'GO!'}{note && ` ${note}`}
+      </div>
     </div>}
     <section className="viewer-timer-panel">
     <p className={status.startsWith('Synced') ? 'viewer-connected' : 'viewer-warning'} role="status">{status}</p>

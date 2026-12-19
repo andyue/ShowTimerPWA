@@ -33,14 +33,14 @@ export function broadcastNotifications(previous, current, listening) {
   if (alarm?.phase === 'active' && hearNow &&
       (before?.phase !== 'active' || before.cueMarkId !== alarm.cueMarkId || !heardBefore)) {
     const note = cueNote(alarm)
-    messages.push(note ? { group: 'alarm', cueNote: true, body: note }
-      : { group: 'alarm', body: 'Q Alarm started.' })
+    messages.push(note ? { group: 'alarm', cueNote: true, body: `🔴 Standby! ${note}` }
+      : { group: 'alarm', body: '🔴 Standby!' })
   } else if (alarm?.phase === 'complete' && hearNow && before?.phase === 'active') {
     // A clock GO reaches everyone, even if it completes a group cue.
     const note = alarm.target !== 'screen' && heardBefore && alarm.cueMarkId === before.cueMarkId
       ? cueNote(before) : ''
-    messages.push(note ? { group: 'alarm', cueNote: true, body: `GO! ${note}` }
-      : { group: 'alarm', body: 'GO!' })
+    messages.push(note ? { group: 'alarm', cueNote: true, body: `🟢 GO! ${note}` }
+      : { group: 'alarm', body: '🟢 GO!' })
   } else if (before?.phase === 'active' && heardBefore && (!alarm || !hearNow)) {
     // Switching from a selected Q to an unselected Q clears the old audience.
     messages.push({ group: 'alarm', body: 'Q Alarm cleared.' })

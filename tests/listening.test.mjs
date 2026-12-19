@@ -32,15 +32,15 @@ test('background routing clears the old audience on Q switch, deduplicates, and 
   const lights = { ...snapshot, attention: cue('q1', ['lights']) }
   const sound = { ...snapshot, attention: cue('q2', ['sound']) }
   assert.deepEqual(broadcastNotifications(snapshot, lights, groups('sound')), [])
-  assert.equal(broadcastNotifications(snapshot, lights, groups('lights'))[0].body, 'Q Alarm started.')
+  assert.equal(broadcastNotifications(snapshot, lights, groups('lights'))[0].body, '🔴 Standby!')
   assert.deepEqual(broadcastNotifications(lights, lights, allListening), [])
   assert.equal(broadcastNotifications(lights, sound, groups('lights'))[0].body, 'Q Alarm cleared.')
-  assert.equal(broadcastNotifications(lights, sound, groups('sound'))[0].body, 'Q Alarm started.')
+  assert.equal(broadcastNotifications(lights, sound, groups('sound'))[0].body, '🔴 Standby!')
   const done = { ...sound, attention: { ...sound.attention, phase: 'complete' } }
   assert.deepEqual(broadcastNotifications(sound, done, groups('lights')), [])
-  assert.equal(broadcastNotifications(sound, done, groups('sound'))[0].body, 'GO!')
+  assert.equal(broadcastNotifications(sound, done, groups('sound'))[0].body, '🟢 GO!')
   const clockClear = { ...done, attention: { ...done.attention, target: 'screen' } }
-  assert.equal(broadcastNotifications(sound, clockClear, groups())[0].body, 'GO!')
+  assert.equal(broadcastNotifications(sound, clockClear, groups())[0].body, '🟢 GO!')
 })
 
 function response(ws, type) {

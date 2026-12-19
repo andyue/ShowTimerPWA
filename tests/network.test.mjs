@@ -289,7 +289,7 @@ test('Web Push is opt-in, survives viewer disconnect and sends only show transit
     await publish({ ...alarm, attention: null })
     assert.deepEqual(notices.map(notice => notice.body), [
       'Act started.', 'Intermission started.', 'Intermission: 1 minute remaining.',
-      'Q Alarm started.', 'GO!',
+      '🔴 Standby!', '🟢 GO!',
     ])
     assert.ok(notices.every(notice => notice.link === link))
   } finally { await service.close() }

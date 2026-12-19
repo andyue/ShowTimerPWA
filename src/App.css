@@ -1496,8 +1496,16 @@ button.cue-reminder-trigger { min-width: 2rem; min-height: 2rem; }
   inset: 0;
   z-index: 9999;
   color: white;
-  text-shadow: 0 2px 6px black, 0 0 14px black;
+  padding-inline: 0;
 }
+.client-alarm .viewer-cue-note {
+  box-sizing: border-box;
+  padding: 0.45em max(24px, env(safe-area-inset-right)) 0.45em max(24px, env(safe-area-inset-left));
+  background: #ad1422;
+  color: white;
+  font-weight: 800;
+}
+.client-alarm .viewer-cue-note[data-phase="complete"] { background: #08703e; }
 @media (max-width: 900px) {
   .client-viewer {
     grid-template-columns: minmax(0, 1fr);
