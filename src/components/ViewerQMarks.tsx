@@ -1,6 +1,5 @@
 import type { AttentionEvent } from '../services/Attention'
 import FitTime from './FitTime'
-import { useTagFilter } from '../services/useTagFilter'
 import { TagChoices } from './CueTags'
 import { matchesTags, cueRowBackground, type CueTag } from '../services/CueTags'
 import { memo, useEffect, useRef } from 'react'
@@ -10,9 +9,8 @@ import { formatTimerSeconds } from '../services/TimerEngine'
 const emptyMarks: CueMark[] = []
 const emptyTags: CueTag[] = []
 
-export default memo(function ViewerQMarks({ marks: receivedMarks, tags = emptyTags, scope = "viewer", reminder }: { reminder?: AttentionEvent | null; marks?: CueMark[]; tags?: CueTag[]; scope?: string }) {
+export default memo(function ViewerQMarks({ marks: receivedMarks, tags = emptyTags, filter, setFilter, reminder }: { reminder?: AttentionEvent | null; marks?: CueMark[]; tags?: CueTag[]; filter: string[]; setFilter?: (ids: string[]) => void }) {
   const marks = receivedMarks ?? emptyMarks
-  const [filter, setFilter] = useTagFilter(scope)
   const effectiveFilter = filter.filter(id => id === 'untagged' || tags.some(tag => tag.id === id))
   const visible = marks.map((mark, index) => ({ mark, index })).filter(({ mark }) => (mark.id === reminder?.cueMarkId || matchesTags(mark, effectiveFilter, tags)))
   const initialized = useRef(false)
@@ -47,7 +45,7 @@ export default memo(function ViewerQMarks({ marks: receivedMarks, tags = emptyTa
 
   return <section className="viewer-marks" aria-label="Read-only Q Marks">
     <header><h2>Q Marks</h2><span>{marks.length} marks</span></header>
-    <div className="mark-filter" aria-label="Q Mark filter"><TagChoices tags={tags} selected={effectiveFilter} onChange={setFilter} filter /></div>
+    {setFilter && <div className="mark-filter" aria-label="Q Mark filter"><TagChoices tags={tags} selected={effectiveFilter} onChange={setFilter} filter /></div>}
     <div className="viewer-marks-scroll" ref={scrollArea}>
       <table className="viewer-marks-table">
         <thead><tr><th scope="col">M</th><th scope="col">Time</th><th scope="col">Act</th><th scope="col">Note</th></tr></thead>

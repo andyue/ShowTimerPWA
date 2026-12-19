@@ -11,10 +11,12 @@ export default function ListeningControls({ preference, tags = [], onChange, dis
   }
   return <fieldset className="listening-controls" disabled={disabled}>
     <legend>Listen to Q groups</legend>
+    <div className="listening-strip">
     <button type="button" className="tag-chip" aria-pressed={preference.mode === 'all'} onClick={() => onChange({ mode: 'all', tagIds: [], untagged: false })}>Listen to all</button>
     <div className="listening-options">
       {tags.map(tag => <label key={tag.id}><input type="checkbox" checked={preference.mode === 'groups' && preference.tagIds.includes(tag.id)} onChange={() => toggle(tag.id)} /><i style={{ background: tag.color }} />{tag.name}</label>)}
       <label><input type="checkbox" checked={preference.mode === 'groups' && preference.untagged} onChange={() => onChange({ mode: 'groups', tagIds: preference.mode === 'groups' ? preference.tagIds : [], untagged: preference.mode === 'all' || !preference.untagged })} />Untagged</label>
+    </div>
     </div>
     <small>Master clock reminders always reach everyone. Q list filtering is separate.</small>
     {preference.mode === 'groups' && !preference.tagIds.length && !preference.untagged && <small role="status">No Q groups selected. Master clock reminders remain on.</small>}

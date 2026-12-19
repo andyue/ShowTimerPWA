@@ -579,6 +579,7 @@ test('ShowTimer Client joins an existing room from a pasted link or scanned QR c
     await expect(client.getByText('Synced · read-only viewer')).toBeVisible()
     expect(new URL(client.url()).pathname).toBe('/client/')
 
+    await client.getByRole('button', { name: 'Tools', exact: true }).click()
     await client.getByRole('button', { name: 'Join another room', exact: true }).click()
     await client.getByRole('button', { name: 'Scan QR code', exact: true }).click()
     await expect(client.getByText('Synced · read-only viewer')).toBeVisible()

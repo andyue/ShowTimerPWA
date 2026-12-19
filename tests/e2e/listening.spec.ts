@@ -61,6 +61,8 @@ test('Client groups agree with background subscriptions and clock always bypasse
     }
     const publish = async (attention: unknown) => { const ack = receive('published'); host.send(JSON.stringify({ type: 'publish', snapshot: { ...base, capturedAtMs: Date.now(), attention } })); await ack }
     await publish(null)
+    const tools = page.getByRole('button', { name: 'Tools', exact: true })
+    await tools.click()
     const controls = page.getByRole('group', { name: 'Listen to Q groups' })
     await controls.getByLabel('Lighting', { exact: true }).click()
     await page.getByRole('button', { name: 'Enable system notifications' }).click()
@@ -89,6 +91,7 @@ test('Client groups agree with background subscriptions and clock always bypasse
     expect(notices.at(-1)?.body).toBe('Q Alarm cleared.')
     await publish(null)
     await page.reload()
+    await tools.click()
     await expect(page.getByRole('button', { name: 'Turn off system notifications' })).toBeVisible()
     await expect(controls.getByRole('button', { name: 'Listen to all' })).toHaveAttribute('aria-pressed', 'false')
     await expect(controls.getByLabel('Sound', { exact: true })).not.toBeChecked()

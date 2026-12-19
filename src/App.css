@@ -1407,3 +1407,111 @@ button.cue-reminder-trigger { min-width: 2rem; min-height: 2rem; }
 .listening-options label { display: flex; align-items: center; gap: 6px; min-height: 40px; cursor: pointer; }
 .listening-options input { width: 20px; height: 20px; margin: 0; accent-color: #72d69b; }
 .listening-options i { width: 12px; height: 12px; border-radius: 50%; }
+
+/* Installed Client: keep controls off the live timer and cue list. */
+.client-viewer {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  padding: 10px;
+  gap: 12px;
+}
+.client-viewer .viewer-timer-panel { padding-top: 44px; justify-content: safe center; }
+.client-tools-toggle, .client-tools header button, .client-tools-body button:not(.tag-chip) {
+  padding: 9px 14px;
+  border: 1px solid #555;
+  border-radius: 9px;
+  background: #252525;
+  color: white;
+  min-height: 42px;
+  cursor: pointer;
+}
+.client-tools-toggle {
+  position: fixed;
+  left: max(8px, env(safe-area-inset-left));
+  top: max(6px, env(safe-area-inset-top));
+  z-index: 5;
+}
+.client-tools-shade, .client-tools { position: fixed; inset: 0; z-index: 20; }
+.client-tools-shade { width: 100%; height: 100%; background: #0008; border: none; }
+.client-tools {
+  right: auto;
+  width: min(420px, 100vw);
+  background: #111;
+  border-right: 1px solid #444;
+  text-align: left;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.client-tools header {
+  display: flex;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #111;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid #444;
+}
+.client-tools header h1 { font-size: 1.5rem; color: white; }
+.client-tools-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding: 14px; }
+.client-tools-body > section, .client-tools .listening-controls {
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  background: #1b1b1b;
+  border: 1px solid #444;
+  border-radius: 12px;
+}
+.client-tools-body h2, .client-tools-body legend, .client-tools-body > section > label {
+  font-size: 1rem;
+  font-weight: 650;
+}
+.client-tools-body h2 { margin-bottom: 8px; }
+.client-tools-body output { float: right; color: #9fe5b4; font-variant-numeric: tabular-nums; }
+.client-tools-body input[type=range] { width: 100%; height: 36px; margin: 4px 0 0; accent-color: #72d69b; }
+.client-range-ends { display: flex; justify-content: space-between; }
+.client-tools-body small { color: #bbb; line-height: 1.35; }
+.client-tools .viewer-controls { margin: 0; flex-wrap: wrap; gap: 8px; }
+.client-tools .viewer-controls button { flex: 1 1 auto; }
+.client-tools .listening-strip, .client-tools .tag-choices {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  padding: 2px 0 6px;
+  overscroll-behavior-x: contain;
+}
+.client-tools .listening-options { flex-wrap: nowrap; margin: 0; gap: 8px; }
+.client-tools .tag-chip, .client-tools .listening-options label {
+  white-space: nowrap;
+  flex: none;
+  min-height: 40px;
+}
+.client-tools .listening-options label { border: 1px solid #555; padding: 0 10px; border-radius: 9px; }
+.client-tools .listening-options label:has(:checked) { border-color: #72d69b; background: #18382b; }
+.client-alarm {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  color: white;
+  text-shadow: 0 2px 6px black, 0 0 14px black;
+}
+@media (max-width: 900px) {
+  .client-viewer {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    padding: max(6px, env(safe-area-inset-top)) 6px max(6px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
+  .client-viewer .viewer-timer-panel { padding-top: 0; gap: 3px; max-height: 42dvh; justify-content: flex-start; }
+  .client-viewer .viewer-timer-panel > p:first-child { padding: 0 72px; min-height: 42px; display: grid; place-items: center; font-size: .8rem; }
+  .client-viewer .viewer-timer-panel h2 { font-size: 1.2rem; }
+  .client-viewer .viewer-timer-panel h1 { font-size: 1rem; }
+  .client-viewer .viewer-marks-table td { padding-block: 7px; }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .client-viewer { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-rows: minmax(0, 1fr); }
+  .client-viewer .viewer-timer-panel { max-height: none; }
+}

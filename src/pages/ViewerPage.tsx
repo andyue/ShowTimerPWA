@@ -1,3 +1,6 @@
+import ClientTools from '../components/ClientTools'
+import { useTagFilter } from '../services/useTagFilter'
+import { storageKey } from '../services/BuildEnvironment'
 import ListeningControls from '../components/ListeningControls'
 import { useListening } from '../services/useListening'
 import { hearsAttention, readListening, type Listening } from '../../server/listening.mjs'
@@ -13,8 +16,23 @@ import { clientPath } from '../services/ClientLink'
 import { canReceivePush, notificationKey, prepareViewerPush } from '../services/ViewerPush'
 import { formatTimerSeconds } from '../services/TimerEngine'
 
+const transparencyKey = storageKey('showtimer-client-alarm-transparency')
+function initialTransparency() {
+  try {
+    const value = Number(localStorage.getItem(transparencyKey) ?? 45)
+    if (Number.isFinite(value) && value >= 0 && value <= 100) return value
+  } catch { /* Storage may be unavailable. */ }
+  return 45
+}
+
 export default function ViewerPage({ client = false }: { client?: boolean }) {
   const params = new URLSearchParams(location.hash.slice(1))
+  const [filter, setFilter] = useTagFilter(`viewer:${params.get('watch')}`)
+  const [transparency, setTransparency] = useState(initialTransparency)
+  function changeTransparency(value: number) {
+    setTransparency(value)
+    try { localStorage.setItem(transparencyKey, String(value)) } catch { /* Keep the session value. */ }
+  }
   const [listening, saveListening] = useListening(`${params.get('service')}:${params.get('watch')}`)
   const [screenReminder, setScreenReminder] = useState<AttentionEvent | null>(null)
   const [cueReminder, setCueReminder] = useState<AttentionEvent | null>(null)
@@ -196,23 +214,11 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
   const display = snapshot?.segment?.type === 'intermission' ? Math.max(0, snapshot.segment.plannedSeconds - Math.floor(elapsed)) : elapsed
   const persistent = status.startsWith('Synced') && snapshot && clock.now + clock.offset - snapshot.capturedAtMs < 10000 ? snapshot.attention : null
   const attention = persistent && hearsAttention(listening, persistent, snapshot) && (persistent.phase === 'active' || (persistent.until ?? 0) > clock.now + clock.offset) ? persistent : null
-  if (attention?.cueMarkId) return <main className="viewer-note-only">
+  if (!client && attention?.cueMarkId) return <main className="viewer-note-only">
     <AttentionBorder attention={attention} />
     <div className="viewer-cue-note">{attention.note}</div>
   </main>
-  return <main className={`viewer-page viewer-with-marks ${snapshot?.status === 'paused' ? 'viewer-paused' : ''}`}>
-    {screenReminder && <div key={screenReminder.id} className="viewer-screen-reminder" aria-hidden="true" />}
-    <AttentionBorder attention={attention ?? null} />
-    <section className="viewer-timer-panel">
-    <p className={status.startsWith('Synced') ? 'viewer-connected' : 'viewer-warning'} role="status">{status}</p>
-    <h1>{snapshot?.projectName || 'ShowTimer'}</h1>
-    <h2>{snapshot?.status === 'finished' ? 'Show completed' : snapshot?.segment?.name || 'Waiting for broadcast'}</h2>
-    <WallClock />
-    <div className="viewer-time"><FitTime>{formatTimerSeconds(display)}</FitTime></div>
-    {snapshot?.status === 'paused' && <div className="pause-banner"><strong>Show paused</strong><span>Current pause {formatTimerSeconds((times?.currentPauseMs ?? 0) / 1000)}</span></div>}
-    {snapshot?.status === 'idle' && <p>Ready</p>}
-    {snapshot && <p>Total paused {formatTimerSeconds((times?.pausedMs ?? 0) / 1000)}</p>}
-    {snapshot?.nextSegmentName && snapshot.status !== 'finished' && <p>Next: {snapshot.nextSegmentName}</p>}
+  const controls = <>
     <div className="viewer-controls"><button disabled={!window.isSecureContext} onClick={() => { setAwake(!awake); setWakeStatus('') }}>{awake ? 'Allow screen sleep' : 'Keep screen awake'}</button>
       <button onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {}) }}>Fullscreen</button></div>
     {wakeStatus && <small>{wakeStatus}</small>}
@@ -225,7 +231,31 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
       </button>
       {pushStatus && <small role="status">{pushStatus}</small>}
     </> : <small>For iPhone or iPad notifications, add {client ? 'ShowTimer Client' : <a href={clientPath()}>ShowTimer Client</a>} to the Home Screen. Open it, then scan or paste this viewer link.</small>)}
+  </>
+  const cue = client && attention?.cueMarkId ? attention : null
+  return <main className={`viewer-page viewer-with-marks ${client ? 'client-viewer' : ''} ${snapshot?.status === 'paused' ? 'viewer-paused' : ''}`}>
+    {screenReminder && <div key={screenReminder.id} className="viewer-screen-reminder" aria-hidden="true" />}
+    <AttentionBorder attention={attention ?? null} />
+    {client && <ClientTools tags={snapshot?.cueTags} filter={filter} setFilter={setFilter}
+      transparency={transparency} onTransparency={changeTransparency} alarm={!!cue}>
+      {controls}
+    </ClientTools>}
+    {cue && <div className="viewer-note-only client-alarm" role="alert"
+      style={{ backgroundColor: `rgb(0 0 0 / ${100 - transparency}%)` }}>
+      <div className="viewer-cue-note">{cue.note}</div>
+    </div>}
+    <section className="viewer-timer-panel">
+    <p className={status.startsWith('Synced') ? 'viewer-connected' : 'viewer-warning'} role="status">{status}</p>
+    <h1>{snapshot?.projectName || 'ShowTimer'}</h1>
+    <h2>{snapshot?.status === 'finished' ? 'Show completed' : snapshot?.segment?.name || 'Waiting for broadcast'}</h2>
+    <WallClock />
+    <div className="viewer-time"><FitTime>{formatTimerSeconds(display)}</FitTime></div>
+    {snapshot?.status === 'paused' && <div className="pause-banner"><strong>Show paused</strong><span>Current pause {formatTimerSeconds((times?.currentPauseMs ?? 0) / 1000)}</span></div>}
+    {snapshot?.status === 'idle' && <p>Ready</p>}
+    {snapshot && <p>Total paused {formatTimerSeconds((times?.pausedMs ?? 0) / 1000)}</p>}
+    {snapshot?.nextSegmentName && snapshot.status !== 'finished' && <p>Next: {snapshot.nextSegmentName}</p>}
+    {!client && controls}
     </section>
-    <ViewerQMarks reminder={cueReminder && hearsAttention(listening, cueReminder, snapshot) ? cueReminder : null} marks={snapshot?.cueMarks} tags={snapshot?.cueTags} scope={`viewer:${new URLSearchParams(location.hash.slice(1)).get("watch")}`} />
+    <ViewerQMarks reminder={cueReminder && hearsAttention(listening, cueReminder, snapshot) ? cueReminder : null} marks={snapshot?.cueMarks} tags={snapshot?.cueTags} filter={filter} setFilter={client ? undefined : setFilter} />
   </main>
 }
