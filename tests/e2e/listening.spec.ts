@@ -76,7 +76,7 @@ test('Client groups agree with background subscriptions and clock always bypasse
     expect(notices).toHaveLength(0)
     await publish({ phase: 'active', target: 'cue', cueMarkId: 'sound', note: 'Sound only', tagIds: ['sound'] })
     await expect(page.locator('.viewer-note-only')).toHaveText('Sound only')
-    expect(notices.map(n => n.body)).toEqual(['Q Alarm started.'])
+    expect(notices.map(n => n.body)).toEqual(['Sound only'])
     await publish({ phase: 'complete', target: 'cue', cueMarkId: 'sound', note: 'Sound only', tagIds: ['sound'], until: Date.now() + 1000 })
     await expect(page.locator('.attention-complete')).toHaveCount(1)
     expect(notices.at(-1)?.body).toBe('Q Alarm cleared.')

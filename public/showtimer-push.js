@@ -6,7 +6,7 @@ self.addEventListener('push', event => {
   event.waitUntil((async () => {
     const existing = await self.registration.getNotifications({ tag: notice.tag })
     if (existing.some(notification => notification.timestamp > notice.timestamp)) return
-    await self.registration.showNotification('ShowTimer', {
+    await self.registration.showNotification(notice.cueNote ? 'ShowTimer｜Q Alarm' : 'ShowTimer', {
       body: notice.body,
       tag: notice.tag,
       timestamp: notice.timestamp,

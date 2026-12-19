@@ -27,7 +27,10 @@ export function broadcastNotifications(previous, current, listening) {
   const hearNow = hearsAttention(listening, alarm, current)
   if (alarm?.phase === 'active' && hearNow &&
       (before?.phase !== 'active' || before.cueMarkId !== alarm.cueMarkId || !heardBefore)) {
-    messages.push({ group: 'alarm', body: 'Q Alarm started.' })
+    const note = alarm.target !== 'screen' && alarm.cueMarkId && typeof alarm.note === 'string'
+      ? alarm.note.trim() : ''
+    messages.push(note ? { group: 'alarm', cueNote: true, body: note }
+      : { group: 'alarm', body: 'Q Alarm started.' })
   } else if ((alarm?.phase === 'complete' && hearNow && before?.phase === 'active') ||
       (before?.phase === 'active' && heardBefore && (!alarm || !hearNow))) {
     // Switching from a selected Q to an unselected Q clears the old audience.
@@ -51,6 +54,20 @@ export function broadcastNotifications(previous, current, listening) {
   return messages
 }
 
+// Leave space for Web Push encryption and count escaped JSON in UTF-8.
+function pushPayload(message) {
+  const payload = JSON.stringify(message)
+  if (!message.cueNote || Buffer.byteLength(payload) <= 3900) return payload
+  let remaining = 3900 - Buffer.byteLength(JSON.stringify({ ...message, body: '…' }))
+  let body = ''
+  for (const char of message.body) {
+    remaining -= Buffer.byteLength(JSON.stringify(char)) - 2
+    if (remaining < 0) break
+    body += char
+  }
+  return JSON.stringify({ ...message, body: body + '…' })
+}
+
 export async function configurePush(env) {
   const { VAPID_SUBJECT: subject, VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey } = env
   if (!subject && !publicKey && !privateKey) return undefined
@@ -59,7 +76,7 @@ export async function configurePush(env) {
   setVapidDetails(subject, publicKey, privateKey)
   return {
     publicKey,
-    send: (subscription, message) => sendNotification(subscription, JSON.stringify(message), {
+    send: (subscription, message) => sendNotification(subscription, pushPayload(message), {
       TTL: 15,
       timeout: 5000,
       urgency: 'high',

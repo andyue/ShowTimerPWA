@@ -272,6 +272,7 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
           for (const notification of broadcastNotifications(previousSnapshot, message.snapshot, entry.listening)) {
             void push.send(entry.subscription, {
               body: notification.body,
+              cueNote: notification.cueNote,
               tag: session.id + '-' + notification.group,
               timestamp: room.updatedAt,
               link: entry.link,
