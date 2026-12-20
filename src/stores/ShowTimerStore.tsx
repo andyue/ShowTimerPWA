@@ -34,11 +34,6 @@ import {
 } from '../services/ExcelExporter'
 
 import {
-  downloadProjectJson,
-  importProjectFromJsonFile,
-} from '../services/JsonProjectService'
-
-import {
   createSegmentResult,
   formatTimerSeconds,
   getRunElapsedSeconds,
@@ -362,19 +357,8 @@ export function ShowTimerProvider({
     }))
   }
 
-  function exportJson() {
-    downloadProjectJson(project)
-  }
-
   function exportExcel() {
     downloadProjectCsv(project)
-  }
-
-  async function importJson(file: File) {
-    const importedProject =
-      await importProjectFromJsonFile(file)
-
-    replaceProject(importedProject)
   }
 
   async function importExcel(file: File) {
@@ -650,9 +634,7 @@ export function ShowTimerProvider({
     updateSegmentDuration,
     moveSegment,
     deleteSegment,
-    exportJson,
     exportExcel,
-    importJson,
     importExcel,
     resetShow,
     resetProject,

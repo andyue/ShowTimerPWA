@@ -22,9 +22,7 @@ export default function ToolsPage({ layout }: { layout: ToolLayout }) {
     updateSegmentDuration,
     moveSegment,
     deleteSegment,
-    exportJson,
     exportExcel,
-    importJson,
     importExcel,
     resetShow,
     resetProject,
@@ -32,50 +30,11 @@ export default function ToolsPage({ layout }: { layout: ToolLayout }) {
 
   const isActive = timerRun.status === 'running' || timerRun.status === 'paused'
 
-  const jsonFileInputRef =
-    useRef<HTMLInputElement>(null)
   const excelFileInputRef =
     useRef<HTMLInputElement>(null)
 
   const [importMessage, setImportMessage] =
     useState('')
-
-  async function handleJsonImport(
-    event: ChangeEvent<HTMLInputElement>,
-  ) {
-    const file = event.target.files?.[0]
-
-    event.target.value = ''
-
-    if (!file) {
-      return
-    }
-
-    const confirmed = window.confirm(
-      'Importing JSON will replace the current Show File. Continue?',
-    )
-
-    if (!confirmed) {
-      return
-    }
-
-    try {
-      await importJson(file)
-
-      setImportMessage(
-        'Show File imported.',
-      )
-    } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : 'Show File import failed.'
-
-      setImportMessage(message)
-
-      window.alert(message)
-    }
-  }
 
   async function handleExcelImport(
     event: ChangeEvent<HTMLInputElement>,
@@ -165,6 +124,41 @@ export default function ToolsPage({ layout }: { layout: ToolLayout }) {
               }
             />
           </label>
+          <div className="file-control-grid">
+            <button
+              type="button"
+              onClick={() =>
+                excelFileInputRef.current?.click()
+              }
+            >
+              Import Excel
+            </button>
+
+            <input
+              ref={excelFileInputRef}
+              className="hidden-file-input"
+              type="file"
+              accept=".csv,.showtimer.csv,text/csv"
+              onChange={handleExcelImport}
+            />
+
+            <button
+              type="button"
+              onClick={exportExcel}
+            >
+              Export Excel
+            </button>
+          </div>
+
+          <p className="section-note">
+            Excel import and export use CSV files, which can be opened in Excel.
+          </p>
+
+          {importMessage && (
+            <p className="section-note">
+              {importMessage}
+            </p>
+          )}
         </>,
 
         segments: <>
@@ -304,77 +298,6 @@ export default function ToolsPage({ layout }: { layout: ToolLayout }) {
         </>,
 
         tags: <CueTagManager />,
-
-        files: <>
-
-          <div className="file-control-grid">
-            <button type="button" disabled>
-              Open
-            </button>
-
-            <button type="button" disabled>
-              Save
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                jsonFileInputRef.current?.click()
-              }
-            >
-              Import JSON
-            </button>
-
-            <input
-              ref={jsonFileInputRef}
-              className="hidden-file-input"
-              type="file"
-              accept=".json,.showtimer.json,application/json"
-              onChange={handleJsonImport}
-            />
-
-            <button
-              type="button"
-              onClick={exportJson}
-            >
-              Export JSON
-            </button>
-
-            <button
-              type="button"
-              onClick={() =>
-                excelFileInputRef.current?.click()
-              }
-            >
-              Import Excel
-            </button>
-
-            <input
-              ref={excelFileInputRef}
-              className="hidden-file-input"
-              type="file"
-              accept=".csv,.showtimer.csv,text/csv"
-              onChange={handleExcelImport}
-            />
-
-            <button
-              type="button"
-              onClick={exportExcel}
-            >
-              Export Excel
-            </button>
-          </div>
-
-          <p className="section-note">
-            Excel import and export use CSV files, which can be opened in Excel.
-          </p>
-
-          {importMessage && (
-            <p className="section-note">
-              {importMessage}
-            </p>
-          )}
-        </>,
 
         reset: <>
 

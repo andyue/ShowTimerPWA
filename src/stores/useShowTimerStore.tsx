@@ -49,9 +49,7 @@ export interface ShowTimerStoreValue {
 
   deleteSegment: (segmentId: string) => void
 
-  exportJson: () => void
   exportExcel: () => void
-  importJson: (file: File) => Promise<void>
   importExcel: (file: File) => Promise<void>
   resetShow: () => void
   resetProject: () => void

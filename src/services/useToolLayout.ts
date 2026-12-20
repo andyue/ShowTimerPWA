@@ -6,7 +6,6 @@ export const titles = {
   show: 'Show File',
   segments: 'Segment Setup',
   tags: 'Q Mark color tags',
-  files: 'Show File Control',
   reset: 'Reset',
   broadcast: 'Broadcast',
   help: 'Help',

@@ -10,64 +10,6 @@ import {
 import type { CueMark } from '../models/CueMark'
 import type { ShowSegment } from '../models/ShowSegment'
 
-export function exportProjectToJson(
-  project: ShowProject,
-): string {
-  return JSON.stringify(project, null, 2)
-}
-
-export function downloadProjectJson(
-  project: ShowProject,
-) {
-  const json = exportProjectToJson(project)
-
-  const blob = new Blob([json], {
-    type: 'application/json',
-  })
-
-  const objectUrl =
-    URL.createObjectURL(blob)
-
-  const downloadLink =
-    document.createElement('a')
-
-  const showFileName = sanitizeFileName(
-    project.projectName.trim() ||
-      'Untitled-Show',
-  )
-
-  const timestamp =
-    formatFileTimestamp(new Date())
-
-  downloadLink.href = objectUrl
-  downloadLink.download =
-    `${showFileName}-${timestamp}.showtimer.json`
-
-  document.body.appendChild(downloadLink)
-  downloadLink.click()
-  downloadLink.remove()
-
-  URL.revokeObjectURL(objectUrl)
-}
-
-export async function importProjectFromJsonFile(
-  file: File,
-): Promise<ShowProject> {
-  const text = await file.text()
-
-  let parsed: unknown
-
-  try {
-    parsed = JSON.parse(text)
-  } catch {
-    throw new Error(
-      'This file is not valid JSON.',
-    )
-  }
-
-  return validateShowProject(parsed)
-}
-
 export function validateShowProject(
   value: unknown,
 ): ShowProject {
@@ -274,51 +216,4 @@ function isRecord(
     value !== null &&
     !Array.isArray(value)
   )
-}
-
-function formatFileTimestamp(
-  date: Date,
-) {
-  const year = date.getFullYear()
-
-  const month = String(
-    date.getMonth() + 1,
-  ).padStart(2, '0')
-
-  const day = String(
-    date.getDate(),
-  ).padStart(2, '0')
-
-  const hour = String(
-    date.getHours(),
-  ).padStart(2, '0')
-
-  const minute = String(
-    date.getMinutes(),
-  ).padStart(2, '0')
-
-  return (
-    `${year}-${month}-${day}` +
-    `-${hour}${minute}`
-  )
-}
-
-function sanitizeFileName(
-  value: string,
-) {
-  const sanitized = Array.from(value)
-    .map((character) => {
-      const codePoint =
-        character.codePointAt(0) ?? 0
-
-      return codePoint < 32 ||
-        '<>:"/\\|?*'.includes(character)
-        ? '-'
-        : character
-    })
-    .join('')
-    .replace(/\s+/g, ' ')
-    .trim()
-
-  return sanitized || 'Untitled-Show'
 }

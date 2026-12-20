@@ -5,7 +5,7 @@ import type { TimerRunState } from '../src/stores/useShowTimerStore.tsx'
 import { createShowProject } from '../src/models/ShowProject.ts'
 import { createAct } from '../src/models/ShowSegment.ts'
 import { exportProjectToCsv, importProjectFromCsv } from '../src/services/ExcelExporter.ts'
-import { exportProjectToJson, validateShowProject } from '../src/services/JsonProjectService.ts'
+import { validateShowProject } from '../src/services/JsonProjectService.ts'
 import { isValidTimerRun } from '../src/services/RunValidation.ts'
 import { makeSnapshot, projectSnapshot } from '../src/services/Broadcast.ts'
 
@@ -49,7 +49,7 @@ test('CSV and JSON preserve pause notes, totals and legacy records', () => {
   assert.deepEqual(csv.results[0].pauses, result.pauses)
   assert.equal(csv.results[0].pausedSeconds, 3)
   assert.equal(csv.results[0].totalSeconds, 33)
-  assert.deepEqual(validateShowProject(JSON.parse(exportProjectToJson(project))).results[0], result)
+  assert.deepEqual(validateShowProject(JSON.parse(JSON.stringify(project))).results[0], result)
   const old = { ...project, version: 1, results: [{ ...result, pauses: undefined, pausedSeconds: undefined, totalSeconds: undefined }] }
   assert.equal(validateShowProject(old).results[0].elapsedSeconds, 30)
 })
