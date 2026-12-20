@@ -1,3 +1,5 @@
+import DesktopPanes from './components/DesktopPanes'
+import { useToolLayout } from './services/useToolLayout'
 import { useState } from 'react'
 import TimerPage from './pages/TimerPage'
 import QMarkPage from './pages/QMarkPage'
@@ -7,59 +9,15 @@ import './App.css'
 type PageName = 'tools' | 'timer' | 'qmarks'
 
 function App() {
+  const layout = useToolLayout()
   const [selectedPage, setSelectedPage] =
     useState<PageName>('timer')
-  const [isToolsHidden, setIsToolsHidden] =
-    useState(false)
-
   return (
     <main className="app">
-      <div
-        className={
-          isToolsHidden
-            ? 'desktop-layout tools-hidden'
-            : 'desktop-layout'
-        }
-      >
-        <aside className="tools-column">
-          <ToolsPage />
-        </aside>
-
-        <button
-          className="tools-toggle"
-          type="button"
-          aria-label={
-            isToolsHidden
-              ? 'Show tools panel'
-              : 'Hide tools panel'
-          }
-          aria-expanded={!isToolsHidden}
-          title={
-            isToolsHidden
-              ? 'Show Tools'
-              : 'Hide Tools'
-          }
-          onClick={() =>
-            setIsToolsHidden(
-              (currentValue) => !currentValue,
-            )
-          }
-        >
-          {isToolsHidden ? 'Tools' : 'Hide'}
-        </button>
-
-        <section className="timer-column">
-          <TimerPage />
-        </section>
-
-        <section className="qmark-column">
-          <QMarkPage />
-        </section>
-      </div>
-
+      <DesktopPanes layout={layout} />
       <div className="mobile-layout">
         <div className="mobile-page">
-          {selectedPage === 'tools' && <ToolsPage />}
+          {selectedPage === 'tools' && <ToolsPage layout={layout} />}
           {selectedPage === 'timer' && <TimerPage />}
           {selectedPage === 'qmarks' && <QMarkPage />}
         </div>

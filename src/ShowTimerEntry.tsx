@@ -18,7 +18,9 @@ export default function ShowTimerEntry() {
   const isClient = document.documentElement.hasAttribute('data-showtimer-client')
   if (isViewer) return <ViewerPage key={hash} client={isClient} />
   if (isClient) return <ClientJoinPage />
-  if (!window.isSecureContext) return <LanLanding />
+  if (!window.isSecureContext) return import.meta.env.MODE === 'lan'
+    ? <LanLanding />
+    : <main>Please open ShowTimer over HTTPS.</main>
   return <ShowTimerProvider>
     <ConnectionsProvider><App /></ConnectionsProvider>
   </ShowTimerProvider>

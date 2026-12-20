@@ -13,7 +13,7 @@
     "test:e2e": "playwright test",
     "sync:server": "node server/sync.mjs",
     "osc:bridge": "node server/osc.mjs",
-    "build:lan": "tsc -b && vite build --base=/ --outDir=dist-lan",
+    "build:lan": "tsc -b && vite build --mode lan --base=/ --outDir=dist-lan",
     "lan": "npm run build:lan && node server/lan.mjs"
   },
   "dependencies": {

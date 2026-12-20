@@ -21,7 +21,7 @@ test('LAN host auto-configures and a private-IP mobile viewer works without inte
   const tools = page.locator('.desktop-layout .tools-column')
   await expect(tools.getByRole('heading', { name: 'LAN broadcast', exact: true })).toBeVisible()
   await expect(tools.getByLabel('Room creation key')).toHaveCount(0)
-  await tools.getByRole('button', { name: 'Add Act', exact: true }).click()
+  await tools.getByRole('button', { name: 'ACT', exact: true }).click()
   await tools.getByRole('button', { name: 'Start LAN broadcast', exact: true }).click()
   await expect(tools.getByText('Broadcasting', { exact: true })).toBeVisible()
   const link = await tools.getByRole('link', { name: 'Open read-only viewer' }).getAttribute('href')

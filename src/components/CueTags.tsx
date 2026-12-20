@@ -40,8 +40,7 @@ export function CueTagManager() {
   const tags = project.cueTags ?? []
   const [name, setName] = useState('')
   const [color, setColor] = useState(TAG_COLORS[0])
-  return <section className="tool-section" aria-label="Q Mark tag manager">
-    <h2>Q Mark color tags</h2>
+  return <section aria-label="Q Mark tag manager">
     <p className="section-note">Each mark can have multiple tags. Names and colors are saved in the Show File.</p>
     {tags.map(tag => <div className="tag-editor" key={tag.id}>
       <input type="color" aria-label={`${tag.name} color`} value={tag.color} onChange={e => setCueTags(tags.map(t => t.id === tag.id ? { ...t, color: e.target.value } : t))} />

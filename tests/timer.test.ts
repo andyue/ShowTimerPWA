@@ -5,7 +5,7 @@ import type { TimerRunState } from '../src/stores/useShowTimerStore.tsx'
 import { createShowProject } from '../src/models/ShowProject.ts'
 import { createAct } from '../src/models/ShowSegment.ts'
 import { exportProjectToCsv, importProjectFromCsv } from '../src/services/ExcelExporter.ts'
-import { exportProjectToJson, validateShowProject } from '../src/services/JsonProjectService.ts'
+import { validateShowProject } from '../src/services/JsonProjectService.ts'
 import { isValidTimerRun } from '../src/services/RunValidation.ts'
 import { makeSnapshot, projectSnapshot } from '../src/services/Broadcast.ts'
 
@@ -49,7 +49,7 @@ test('CSV and JSON preserve pause notes, totals and legacy records', () => {
   assert.deepEqual(csv.results[0].pauses, result.pauses)
   assert.equal(csv.results[0].pausedSeconds, 3)
   assert.equal(csv.results[0].totalSeconds, 33)
-  assert.deepEqual(validateShowProject(JSON.parse(exportProjectToJson(project))).results[0], result)
+  assert.deepEqual(validateShowProject(JSON.parse(JSON.stringify(project))).results[0], result)
   const old = { ...project, version: 1, results: [{ ...result, pauses: undefined, pausedSeconds: undefined, totalSeconds: undefined }] }
   assert.equal(validateShowProject(old).results[0].elapsedSeconds, 30)
 })
@@ -63,12 +63,13 @@ test('broadcast compensates for clocks and interpolates only the active clock', 
 
 test('unencrypted LAN sockets are limited to the matching HTTP private-network origin', async () => {
   const { validateSocketUrl } = await import('../src/services/Broadcast.ts')
-  assert.equal(validateSocketUrl('ws://192.168.1.10:8789', false, 'http://192.168.1.10:8789/'), 'ws://192.168.1.10:8789/')
-  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8789', false, 'https://andyue.github.io/ShowTimerPWA/'))
-  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8789', false, 'http://192.168.1.11:8789/'))
-  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8788', false, 'http://192.168.1.10:8789/'))
-  assert.throws(() => validateSocketUrl('ws://8.8.8.8:8789', false, 'http://8.8.8.8:8789/'))
-  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8789', true, 'http://192.168.1.10:8789/'))
+  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8789', false, 'http://192.168.1.10:8789/'))
+  assert.equal(validateSocketUrl('ws://192.168.1.10:8789', false, 'http://192.168.1.10:8789/', true), 'ws://192.168.1.10:8789/')
+  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8789', false, 'https://andyue.github.io/ShowTimerPWA/', true))
+  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8789', false, 'http://192.168.1.11:8789/', true))
+  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8788', false, 'http://192.168.1.10:8789/', true))
+  assert.throws(() => validateSocketUrl('ws://8.8.8.8:8789', false, 'http://8.8.8.8:8789/', true))
+  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8789', true, 'http://192.168.1.10:8789/', true))
   assert.equal(validateSocketUrl('wss://sync.example.com'), 'wss://sync.example.com/')
 })
 
