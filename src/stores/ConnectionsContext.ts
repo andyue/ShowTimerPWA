@@ -18,9 +18,9 @@ export interface Connections {
   createHandoff: () => void
   cancelHandoff: () => void
   takeOverBroadcast: (url: string, invitation: string) => void
-  oscStatus: string
-  connectOsc: (url: string, token: string) => void
-  disconnectOsc: () => void
+  oscStatus?: string
+  connectOsc?: (url: string, token: string) => void
+  disconnectOsc?: () => void
 }
 export const ConnectionsContext = createContext<Connections | null>(null)
 export function useConnections() {

@@ -57,14 +57,14 @@ export function isPrivateIPv4(host: string) {
     (parts[0] === 10 || (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) || (parts[0] === 192 && parts[1] === 168))
 }
 
-export function validateSocketUrl(raw: string, localOnly = false, pageUrl = typeof location === 'undefined' ? 'https://example.invalid/' : location.href) {
+export function validateSocketUrl(raw: string, localOnly = false, pageUrl = typeof location === 'undefined' ? 'https://example.invalid/' : location.href, lanEnabled = import.meta.env?.MODE === 'lan') {
   const url = new URL(raw)
   const page = new URL(pageUrl)
-  const sameLanOrigin = page.protocol === 'http:' && page.host === url.host && isPrivateIPv4(url.hostname)
+  const sameLanOrigin = lanEnabled && page.protocol === 'http:' && page.host === url.host && isPrivateIPv4(url.hostname)
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
   if (url.username || url.password || url.hash || !['wss:', 'ws:'].includes(url.protocol) ||
     (url.protocol === 'ws:' && !local && !sameLanOrigin) || (localOnly && !local)) {
-    throw new Error(localOnly ? 'Use a local OSC bridge at ws://127.0.0.1:8788 or a local WSS address' : 'Cloud sync requires wss://. For LAN viewing, scan the controller QR code')
+    throw new Error(localOnly ? 'Use a local WebSocket address' : 'Cloud sync requires wss://.')
   }
   return url.toString()
 }

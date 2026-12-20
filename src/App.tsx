@@ -1,3 +1,4 @@
+import { useToolLayout } from './services/useToolLayout'
 import { useState } from 'react'
 import TimerPage from './pages/TimerPage'
 import QMarkPage from './pages/QMarkPage'
@@ -7,6 +8,7 @@ import './App.css'
 type PageName = 'tools' | 'timer' | 'qmarks'
 
 function App() {
+  const layout = useToolLayout()
   const [selectedPage, setSelectedPage] =
     useState<PageName>('timer')
   const [isToolsHidden, setIsToolsHidden] =
@@ -22,7 +24,7 @@ function App() {
         }
       >
         <aside className="tools-column">
-          <ToolsPage />
+          <ToolsPage layout={layout} />
         </aside>
 
         <button
@@ -59,7 +61,7 @@ function App() {
 
       <div className="mobile-layout">
         <div className="mobile-page">
-          {selectedPage === 'tools' && <ToolsPage />}
+          {selectedPage === 'tools' && <ToolsPage layout={layout} />}
           {selectedPage === 'timer' && <TimerPage />}
           {selectedPage === 'qmarks' && <QMarkPage />}
         </div>

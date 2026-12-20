@@ -263,20 +263,67 @@
 .tool-content {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 12px;
 }
+
+[data-tool="timer"] { --hue: 218; }
+[data-tool="show"] { --hue: 167; }
+[data-tool="segments"] { --hue: 268; }
+[data-tool="tags"] { --hue: 324; }
+[data-tool="files"] { --hue: 34; }
+[data-tool="reset"] { --hue: 355; }
+[data-tool="broadcast"] { --hue: 192; }
+[data-tool="help"] { --hue: 97; }
 
 .tool-section {
-  padding: 18px;
-  border: 1px solid #3d3d3d;
+  flex: none;
+  min-width: 0;
+  border: 1px solid hsl(var(--hue) 68% 29%);
   border-radius: 14px;
-  background: #1b1b1b;
+  background: hsl(var(--hue) 82% 12%);
 }
 
-.tool-section h2 {
-  margin: 0 0 14px;
-  font-size: 1.05rem;
+.tool-bar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40px 40px;
+  align-items: center;
+  padding: 3px 5px;
+  background: hsl(var(--hue) 79% 17%);
+  border-radius: 13px;
 }
+
+.tool-bar:has([aria-expanded="true"]) { border-radius: 13px 13px 0 0; }
+.tool-bar h2 { margin: 0; font-size: 1rem; line-height: 1.25; }
+.tool-bar button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  width: 100%;
+  padding: 5px;
+  border: none;
+  background: transparent;
+  color: white;
+  border-radius: 9px;
+  cursor: pointer;
+}
+.tool-bar h2 button { justify-content: start; text-align: left; gap: 7px; }
+.tool-bar button:disabled { opacity: .3; cursor: default; }
+.tool-bar button:enabled:hover { background: #ffffff1c; }
+.tool-bar button:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+.tool-bar svg {
+  flex: none;
+  fill: none;
+  stroke: hsl(var(--hue) 96% 84%);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tool-bar [aria-expanded="true"] svg { transform: rotate(90deg); }
+.tool-body { padding: 14px; }
+.tool-body .section-note, .tool-body .field > span, .tool-body .section-heading > span { color: #dddfea; }
+.tool-body > :first-child { margin-top: 0; }
+.tool-body > :last-child { margin-bottom: 0; }
 
 .field {
   display: flex;
@@ -307,7 +354,7 @@
 }
 
 .button-row button,
-.tool-section > button {
+.tool-body > button {
   min-height: 48px;
   padding: 10px 14px;
   border: 1px solid #444;
@@ -925,9 +972,7 @@ button:disabled {
   padding: 14px;
 }
 
-.tools-column .tool-section {
-  padding: 14px;
-}
+
 
 .tools-column .section-heading {
   align-items: start;
@@ -1070,11 +1115,11 @@ button:disabled {
 .connection-panel select, .share-link { width: 100%; min-width: 0; padding: 12px; background: #111; color: #eee; border: 1px solid #555; border-radius: 8px; }
 .connection-panel select { min-height: 48px; }
 .share-link { font-size: 0.8rem; }
-.lan-help p { margin-top: 10px; line-height: 1.5; }
+
 
 .resource-links { display: grid; gap: 12px; }
 .resource-links h2, .resource-links p { margin: 0; }
-.resource-links a, .lan-help a { color: #9cd7ff; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.resource-links a { color: #9cd7ff; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .resource-links a { min-height: 44px; display: flex; align-items: center; }
 
 .viewer-with-marks { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; gap: 24px; height: 100dvh; overflow: hidden; }

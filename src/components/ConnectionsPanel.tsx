@@ -16,7 +16,7 @@ interface LanConfig {
 }
 
 export default function ConnectionsPanel() {
-  const { attentionStatus, room, broadcastStatus, startBroadcast, handoffBusy, canResumeBroadcast, resumeBroadcast, stopBroadcast, oscStatus, connectOsc, disconnectOsc } = useConnections()
+  const { attentionStatus, room, broadcastStatus, startBroadcast, handoffBusy, canResumeBroadcast, resumeBroadcast, stopBroadcast } = useConnections()
   const defaultSyncUrl = import.meta.env.VITE_SYNC_URL || 'wss://sync.bearwowo.party'
   const [url, setUrl] = useState(() => {
     const saved = localStorage.getItem(SERVICE_STORAGE_KEY)
@@ -25,9 +25,11 @@ export default function ConnectionsPanel() {
       ? defaultSyncUrl : saved
   })
   const [key, setKey] = useState('')
-  const [lan, setLan] = useState<LanConfig | null>(null)
+  const [config, setLan] = useState<LanConfig | null>(null)
+  const lan = import.meta.env.MODE === 'lan' ? config : null
   const [viewerBase, setViewerBase] = useState('')
   useEffect(() => {
+    if (import.meta.env.MODE !== 'lan') return
     if (location.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(location.hostname)) return
     const controller = new AbortController()
     fetch('/lan-config.json', { signal: controller.signal, cache: 'no-store' }).then(async response => {
@@ -39,8 +41,6 @@ export default function ConnectionsPanel() {
     }).catch(() => {})
     return () => controller.abort()
   }, [])
-  const [oscUrl, setOscUrl] = useState('ws://127.0.0.1:8788')
-  const [token, setToken] = useState('')
   const [qr, setQr] = useState('')
   const [copyStatus, setCopyStatus] = useState('')
   const link = room ? viewerUrl(room) : ''
@@ -50,8 +50,8 @@ export default function ConnectionsPanel() {
     return () => { cancelled = true }
   }, [link])
   return <>
-    <section className="tool-section connection-panel">
-      <h2>{lan ? 'LAN broadcast' : 'Broadcast'}</h2>
+    <section className="connection-panel">
+      {lan && <h3>LAN broadcast</h3>}
       <p role="status">{broadcastStatus}</p>
       <p className="section-note" role="status">{attentionStatus}</p>
       <p className="section-note">Broadcast timers, Q Marks and notes to read-only viewers.</p>
@@ -80,9 +80,6 @@ export default function ConnectionsPanel() {
         {canResumeBroadcast && <button disabled={broadcastStatus === 'Connecting…'} onClick={resumeBroadcast}>Resume last broadcast</button>}
         <button disabled={handoffBusy || (!room && broadcastStatus !== 'Connecting…')} onClick={stopBroadcast}>Stop broadcast</button>
       </div>
-      <details className="lan-help"><summary>Broadcast on the same Wi-Fi?</summary>
-        <p>Install <a href="https://nodejs.org/download/release/latest-v24.x/" target="_blank" rel="noopener noreferrer">Node.js 24</a>, run Start-LAN-Windows.cmd or npm run lan on the host, then open the displayed local URL. The host serves the app and broadcast without a fixed IP or cloud service.</p>
-      </details>
       </>}
       <BroadcastHandoffPanel serviceUrl={lan?.serviceUrl ?? url} />
       {!lan && !room && <OpenViewerLink />}
@@ -94,7 +91,16 @@ export default function ConnectionsPanel() {
         <span role="status">{copyStatus}</span>
       </div>}
     </section>
-    <section className="tool-section connection-panel">
+    {import.meta.env.MODE === 'lan' && <LocalOscPanel />}
+  </>
+}
+
+function LocalOscPanel() {
+  const { oscStatus, connectOsc, disconnectOsc } = useConnections()
+  const [oscUrl, setOscUrl] = useState('ws://127.0.0.1:8788')
+  const [token, setToken] = useState('')
+  if (!connectOsc || !disconnectOsc) return null
+  return <section className="connection-panel">
       <h2>OSC Control · TouchOSC / QLab</h2>
       <p role="status">{oscStatus}</p>
       <label className="field"><span>Local bridge URL</span><input value={oscUrl} onChange={e => setOscUrl(e.target.value)} /></label>
@@ -106,5 +112,4 @@ export default function ConnectionsPanel() {
         <p className="section-note">Next is ignored while paused. Duplicate commands within 0.5 seconds are ignored. Viewers cannot control the show.</p>
       </details>
     </section>
-  </>
 }

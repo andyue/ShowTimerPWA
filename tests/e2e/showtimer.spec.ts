@@ -2,7 +2,7 @@ import { test, expect, type Page, type Locator } from '@playwright/test'
 import { createSocket } from 'node:dgram'
 import QRCode from 'qrcode'
 
-async function seed(page: import('@playwright/test').Page) {
+async function seed(page: Page, url = '/') {
   page.on('dialog', dialog => dialog.accept())
   await page.addInitScript(() => {
     if (localStorage.getItem('showtimer-current-project')) return
@@ -11,7 +11,7 @@ async function seed(page: import('@playwright/test').Page) {
       segments: [{ id: 'act', name: 'Act 1', type: 'act', order: 0, plannedSeconds: 30 }, { id: 'break', name: 'Intermission', type: 'intermission', order: 1, plannedSeconds: 20 }], results: [], cueMarks: [],
     }))
   })
-  await page.goto('/')
+  await page.goto(url)
 }
 const timer = (page: import('@playwright/test').Page) => page.locator('.desktop-layout .timer-column')
 
@@ -162,8 +162,15 @@ test('live handoff preserves the show and viewer link across two controller devi
   }
 })
 
-test('QLab-style UDP commands control paired browser without duplicate pause or paused next', async ({ page }) => {
+test('PWA offers cloud broadcast without LAN or OSC controls', async ({ page }) => {
   await seed(page)
+  const tools = page.locator('.desktop-layout .tools-column')
+  await expect(tools.getByLabel('Room creation key')).toBeVisible()
+  await expect(tools.getByText(/LAN broadcast|OSC Control|Connect OSC|OSC installer|same Wi-Fi/i)).toHaveCount(0)
+})
+
+test('QLab-style UDP commands control paired browser without duplicate pause or paused next', async ({ page }) => {
+  await seed(page, 'http://127.0.0.1:8788/')
   const tools = page.locator('.desktop-layout .tools-column')
   await tools.getByLabel('Pairing code from the bridge').fill('e2e-pairing')
   await tools.getByRole('button', { name: 'Connect OSC', exact: true }).click()

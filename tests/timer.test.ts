@@ -63,12 +63,13 @@ test('broadcast compensates for clocks and interpolates only the active clock', 
 
 test('unencrypted LAN sockets are limited to the matching HTTP private-network origin', async () => {
   const { validateSocketUrl } = await import('../src/services/Broadcast.ts')
-  assert.equal(validateSocketUrl('ws://192.168.1.10:8789', false, 'http://192.168.1.10:8789/'), 'ws://192.168.1.10:8789/')
-  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8789', false, 'https://andyue.github.io/ShowTimerPWA/'))
-  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8789', false, 'http://192.168.1.11:8789/'))
-  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8788', false, 'http://192.168.1.10:8789/'))
-  assert.throws(() => validateSocketUrl('ws://8.8.8.8:8789', false, 'http://8.8.8.8:8789/'))
-  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8789', true, 'http://192.168.1.10:8789/'))
+  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8789', false, 'http://192.168.1.10:8789/'))
+  assert.equal(validateSocketUrl('ws://192.168.1.10:8789', false, 'http://192.168.1.10:8789/', true), 'ws://192.168.1.10:8789/')
+  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8789', false, 'https://andyue.github.io/ShowTimerPWA/', true))
+  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8789', false, 'http://192.168.1.11:8789/', true))
+  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8788', false, 'http://192.168.1.10:8789/', true))
+  assert.throws(() => validateSocketUrl('ws://8.8.8.8:8789', false, 'http://8.8.8.8:8789/', true))
+  assert.throws(() => validateSocketUrl('ws://192.168.1.10:8789', true, 'http://192.168.1.10:8789/', true))
   assert.equal(validateSocketUrl('wss://sync.example.com'), 'wss://sync.example.com/')
 })
 
