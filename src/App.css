@@ -1548,3 +1548,23 @@ button.cue-reminder-trigger { min-width: 2rem; min-height: 2rem; }
   .pane-divider:is(:hover, :active, :focus-visible)::after { background: #8fc6ff; }
   .desktop-layout:has(.pane-divider:active) { user-select: none; }
 }
+
+.mtc-panel {
+  background: #142130;
+  color: #d6e4ef;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.mtc-panel summary { cursor: pointer; }
+.mtc-panel strong { font: bold 18px monospace; color: #60e5cd; margin: 0 6px; }
+.mtc-panel > div { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
+.mtc-panel :is(button,input,select) {
+  background: #22364c; color: inherit; border: 1px solid #47617a;
+  border-radius: 6px; padding: 8px; max-width: 100%; font-size: 14px;
+}
+.mtc-panel button[aria-pressed=true] { background: #12685f; }
+.mtc-panel input { width: 130px; font-family: monospace; }
+.mtc-panel select { width: 100%; }
+.mtc-panel small { width: 100%; color: #b6cadc; }
