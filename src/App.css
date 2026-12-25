@@ -1593,3 +1593,5 @@ button.cue-reminder-trigger { min-width: 2rem; min-height: 2rem; }
 .cue-tc small, .cue-tc input[aria-invalid=true] { color:#ffac91; }
 .viewer-tc, .cue-stamp { display:block; font: bold 14px monospace; color:#74e5d4; overflow-wrap:anywhere; }
 .viewer-tc strong { font-size:clamp(16px,4vw,28px); }
+.qmark-table .tc-toggle { font: bold 12px monospace; color: #74e5d4; background: #102225; border: 1px solid #39575b; border-radius: 5px; padding: 4px 7px; }
+.qmark-table .tc-toggle[aria-pressed=true] { background:#74e5d4; color:#102225; }

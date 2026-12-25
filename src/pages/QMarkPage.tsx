@@ -10,7 +10,7 @@ import { SubTimerControl } from '../components/SubTimer'
 import { sortCueMarks } from '../services/CueMarkOrder'
 import {
   useEffect,
-  useMemo,
+  useMemo, useState,
   useRef,
 } from 'react'
 
@@ -22,6 +22,7 @@ import {
 import { useShowTimerStore } from '../stores/useShowTimerStore'
 
 export default function QMarkPage() {
+  const [editTC,setEditTC] = useState(false)
   const { canSendAttention, sendAttention, attentionStatus } = useConnections()
   const {
     project,
@@ -184,7 +185,7 @@ export default function QMarkPage() {
                 <th scope="col">M</th>
                 <th scope="col">Time</th>
                 <th scope="col">Act</th>
-                <th scope="col">Note</th>
+                <th scope="col">Note <button type="button" className="tc-toggle" aria-label="Edit timecodes" aria-pressed={editTC} onClick={()=>setEditTC(!editTC)}>TC</button></th>
                 <th scope="col" aria-label="Color">Color</th>
                 <th scope="col" aria-label="Delete">×</th>
               </tr>
@@ -270,7 +271,7 @@ export default function QMarkPage() {
                             }
                           />
                         </label>
-                        <CueTC number={index+1} value={cueMark.timecode} save={tc=>setCueTC(cueMark.id,tc)} />
+                        {editTC ? <CueTC number={index+1} value={cueMark.timecode} save={tc=>setCueTC(cueMark.id,tc)} /> : cueMark.timecode && <strong className="cue-stamp">TC {cueMark.timecode}</strong>}
                       </td>
 
                       <td className="qmark-color-cell">

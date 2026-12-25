@@ -21,6 +21,7 @@ test('independent MTC and optional cue stamps reach the mobile Client', async ({
   await client.goto('/client/'+new URL(href!).hash)
   await host.getByRole('button',{name:'Start Act 1'}).click()
   await host.getByRole('button',{name:'Add Mark',exact:true}).click()
+  await host.getByLabel('Edit timecodes').click()
   const input = host.getByLabel('Q1 timecode')
   await input.fill('01:02:03:04')
   await input.press('Enter')
