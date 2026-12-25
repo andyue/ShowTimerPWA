@@ -1595,3 +1595,9 @@ button.cue-reminder-trigger { min-width: 2rem; min-height: 2rem; }
 .viewer-tc strong { font-size:clamp(16px,4vw,28px); }
 .qmark-table .tc-toggle { font: bold 12px monospace; color: #74e5d4; background: #102225; border: 1px solid #39575b; border-radius: 5px; padding: 4px 7px; }
 .qmark-table .tc-toggle[aria-pressed=true] { background:#74e5d4; color:#102225; }
+[data-tool="timecode"] { --hue: 38; }
+.mtc-panel .tc-follow { display:flex; align-items:center; gap:8px; margin-top:12px; }
+.mtc-panel .tc-follow input { width:20px; height:20px; accent-color:#fbbf24; }
+.mtc-panel .field { margin-top:14px; }
+.mtc-panel .field input { width:100%; }
+.tc-auto { color:#fbbf24; }

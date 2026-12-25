@@ -1,4 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
+import { useTCSettings, setTCSettings } from '../services/TimecodeSettings'
 import * as midi from '../services/MidiClock'
 import { formatTC, parseTC } from '../services/Mtc25'
 
@@ -6,8 +7,10 @@ export default function MtcPanel() {
   const { mode, ports, id, frame, status, playing, busy } = useSyncExternalStore(midi.subscribe, midi.snapshot)
   const [target,setTarget] = useState('01:00:00:00')
   const position = parseTC(target)
-  return <details className="mtc-panel">
-    <summary>MTC {mode} · 25 fps {mode !== 'Off' && <><strong>{formatTC(frame)}</strong> {status}</>}</summary>
+  const {seconds,follow} = useTCSettings()
+  const [draft,setDraft] = useState<string>()
+  return <section className="mtc-panel">
+    <header>MTC {mode} · 25 fps {mode !== 'Off' && <><strong>{formatTC(frame)}</strong> {status}</>}</header>
     <div>
       {(['Off','IN','OUT'] as const).map(value =>
         <button key={value} type="button" disabled={busy || playing} aria-pressed={mode===value}
@@ -25,5 +28,19 @@ export default function MtcPanel() {
         <small>{position===null?'HH:MM:SS:FF · FF 00–24':'Locate sets start · Keep this tab in front'}</small>
       </>}
     </div>
-  </details>
+    <label className="field">
+      <span>Standby TC precall (seconds)</span>
+      <input type="number" min="1" max="86399" step="1" value={draft ?? seconds}
+        onChange={event=>{
+          const input = event.currentTarget
+          setDraft(input.value)
+          if (input.validity.valid && input.value) setTCSettings({seconds:input.valueAsNumber})
+        }} onBlur={()=>setDraft(undefined)} />
+    </label>
+    <label className="tc-follow">
+      <input type="checkbox" checked={follow} onChange={e=>setTCSettings({follow:e.target.checked})} />
+      GO follow TC
+    </label>
+    <p className="section-note">Broadcast required. Stamped Qs call Standby during playback. {follow ? 'Automatic GO is on for this session.' : 'Press GO manually.'}</p>
+  </section>
 }

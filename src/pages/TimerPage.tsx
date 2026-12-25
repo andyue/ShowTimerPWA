@@ -1,4 +1,4 @@
-import MtcPanel from "../components/MtcPanel"
+import MtcDisplay from "../components/MtcDisplay"
 import ScreenReminderClock from '../components/ScreenReminderClock'
 import FitTime from '../components/FitTime'
 import WallClock from '../components/WallClock'
@@ -107,7 +107,7 @@ export default function TimerPage() {
         <span>Current pause {formatTimerSeconds((timerRun.nowMs - timerRun.pauses.at(-1)!.startedAtMs) / 1000)}</span>
       </div>}
       <div className="page-content">
-        <MtcPanel />
+        <MtcDisplay />
         <SubTimerHistory />
         {(timerRun.status === 'running' || timerRun.status === 'paused') &&
           currentSegment && (

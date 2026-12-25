@@ -1,10 +1,12 @@
-import { sharedTC, watchTC } from '../services/MidiClock'
+import { TimecodeCalls, timedCues } from '../services/TimecodeCalls'
+import { getTCSettings } from '../services/TimecodeSettings'
+import { sharedTC, subscribe, watchTC } from '../services/MidiClock'
 import { useLocalOsc } from './useLocalOsc'
 import { storageKey } from '../services/BuildEnvironment'
 import { ATTENTION_CAPABILITY, type AttentionTarget } from '../services/Attention'
 import { HANDOFF_CAPABILITY, readHandoffInvitation, readHandoffState, type HandoffState } from '../services/BroadcastHandoff'
 import { broadcastMessage } from '../services/BroadcastMessages'
-import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useShowTimerStore } from './useShowTimerStore'
 import { ConnectionsContext } from './ConnectionsContext'
 import { makeSnapshot, validateSocketUrl, viewerUrl, type BroadcastRoom } from '../services/Broadcast'
@@ -249,6 +251,32 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
     }
   }, [url, request])
 
+
+  const cues = useMemo(()=>timedCues(store.project.cueMarks),[store.project.cueMarks])
+  const onTC = useEffectEvent((calls:TimecodeCalls)=>{
+    const socket = broadcastSocket.current
+    if (!supportsAttention || !joined.current || socket?.readyState !== WebSocket.OPEN ||
+        socket.bufferedAmount > 256*1024) return calls.disarm()
+    const {seconds,follow} = getTCSettings()
+    const current = attention ? (attention.phase === 'active' ? attention.cueMarkId ?? '' : '') : null
+    const call = calls.tick(sharedTC(),cues,seconds,follow,current)
+    if (!call) return
+    const mark = store.project.cueMarks.find(m=>m.id===call.id)
+    if (!mark) return
+    const now = Date.now()+offset.current
+    const tags = (mark.tagIds ?? []).filter(id=>store.project.cueTags?.some(tag=>tag.id===id))
+    setAttention(previous=>{
+      if (call.action==='standby') return previous ?? toggleAttention(null,'cue',call.id,mark.note,now,tags)
+      if (previous?.phase!=='active' || previous.cueMarkId!==call.id) return previous
+      return {...previous,phase:'complete',until:now+4000}
+    })
+  })
+  const projectId = store.project.projectId
+  const roomId = room?.id
+  useEffect(()=>{
+    const calls = new TimecodeCalls()
+    return subscribe(()=>onTC(calls))
+  },[projectId,roomId])
 
   function sendAttention(target: AttentionTarget, cueMarkId?: string) {
     const socket = broadcastSocket.current
