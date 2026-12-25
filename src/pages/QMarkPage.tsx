@@ -185,7 +185,7 @@ export default function QMarkPage() {
                 <th scope="col">M</th>
                 <th scope="col">Time</th>
                 <th scope="col">Act</th>
-                <th scope="col">Note <button type="button" className="tc-toggle" aria-label="Edit timecodes" aria-pressed={editTC} onClick={()=>setEditTC(!editTC)}>TC</button></th>
+                <th scope="col"><span className="note-heading">Note <button type="button" className="tc-toggle" aria-label="Edit timecodes" aria-pressed={editTC} onClick={()=>setEditTC(!editTC)}>TC</button></span></th>
                 <th scope="col" aria-label="Color">Color</th>
                 <th scope="col" aria-label="Delete">×</th>
               </tr>

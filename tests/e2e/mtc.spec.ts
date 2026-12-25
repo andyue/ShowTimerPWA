@@ -87,3 +87,19 @@ test('timecode settings survive reload and CSV round trip',async({page})=>{
   await expect(seconds).toHaveValue('17')
   await expect(follow).toBeChecked()
 })
+
+test('Note header centers TC on desktop and mobile',async({page})=>{
+  await page.goto('/')
+  for(const width of [1440,390]){
+    await page.setViewportSize({width,height:844})
+    if(width===390) await page.locator('.tab-bar').getByText('Q Marks').click()
+    const tc = page.locator('.tc-toggle:visible')
+    await expect(tc).toBeVisible()
+    const delta=await tc.evaluate(el=>{
+      const cell=el.closest('th')!.getBoundingClientRect()
+      const button=el.getBoundingClientRect()
+      return Math.abs(button.top+button.height/2-cell.top-cell.height/2)
+    })
+    expect(delta).toBeLessThan(1)
+  }
+})
