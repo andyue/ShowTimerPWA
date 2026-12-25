@@ -1,3 +1,4 @@
+import { readTCSettings } from './TimecodeSettings'
 import { optionalTC } from './Mtc25'
 import { parseCueTags, parseTagIds } from './CueTags'
 import { parseSubTimer } from './SubTimer'
@@ -89,6 +90,7 @@ export function validateShowProject(
     version: value.version,
     projectId: value.projectId,
     projectName: value.projectName,
+    timecodeSettings: readTCSettings(value.timecodeSettings),
     createdAt: value.createdAt,
     updatedAt: new Date().toISOString(),
 

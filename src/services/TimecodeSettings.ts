@@ -1,24 +1,14 @@
-import { storageKey } from './BuildEnvironment'
-import { useSyncExternalStore } from 'react'
+export interface TimecodeSettings {
+  seconds: number
+  follow: boolean
+}
 
-const key = storageKey('showtimer-precall')
-function initialSeconds() {
-  try {
-    const n = Number(localStorage.getItem(key))
-    if (Number.isInteger(n) && n > 0 && n < 86400) return n
-  } catch { /* session only */ }
-  return 45
+export function readTCSettings(value: unknown): TimecodeSettings {
+  if (value == null) return {seconds:45,follow:false}
+  if (typeof value !== 'object' || !('seconds' in value) || !('follow' in value) ||
+      typeof value.seconds !== 'number' || !Number.isInteger(value.seconds) ||
+      value.seconds < 1 || value.seconds >= 86400 || typeof value.follow !== 'boolean') {
+    throw Error('Invalid Timecode settings. Use 1–86399 seconds and ON or OFF for GO follow TC.')
+  }
+  return {seconds:value.seconds,follow:value.follow}
 }
-let settings = {seconds:initialSeconds(),follow:false}
-const listeners = new Set<()=>void>()
-function subscribe(fn:()=>void) {
-  listeners.add(fn)
-  return ()=>{listeners.delete(fn)}
-}
-export function setTCSettings(change:Partial<typeof settings>) {
-  settings = {...settings,...change}
-  try { localStorage.setItem(key,String(settings.seconds)) } catch { /* session only */ }
-  listeners.forEach(fn=>fn())
-}
-export function getTCSettings() { return settings }
-export function useTCSettings() { return useSyncExternalStore(subscribe,getTCSettings) }

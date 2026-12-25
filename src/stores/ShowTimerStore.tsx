@@ -627,6 +627,7 @@ export function ShowTimerProvider({
         localStorage.setItem(RUN_STORAGE_KEY, JSON.stringify({ projectId: nextProject.projectId, run: nextRun }))
       } catch { /* Keep the transferred show active if local storage is full. */ }
     },
+    setTCSettings: timecodeSettings => updateProject(current=>({...current,timecodeSettings})),
     setProjectName,
     addAct,
     addIntermission,

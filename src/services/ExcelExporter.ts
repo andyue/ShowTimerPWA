@@ -1,3 +1,4 @@
+import { readTCSettings } from './TimecodeSettings'
 import { optionalTC } from './Mtc25'
 import { parseCueTags, parseTagIds } from './CueTags'
 import { parseSubTimer } from './SubTimer'
@@ -57,9 +58,12 @@ export function downloadProjectCsv(
 export function exportProjectToCsv(
   project: ShowProject,
 ) {
+  const tc = readTCSettings(project.timecodeSettings)
   const rows: CsvRow[] = [
     ['Show File', project.projectName || 'Untitled Show'],
     ['Exported At', new Date().toISOString()],
+    ['Standby TC precall (seconds)', tc.seconds],
+    ['GO follow TC', tc.follow ? 'ON' : 'OFF'],
     [],
     ['Segments'],
     [
@@ -178,6 +182,13 @@ export function importProjectFromCsv(
     row.map((cell) => cell.trim()),
   )
 
+  const metadata = rows.slice(0,rows.findIndex(row=>row[0]==='Segments'))
+  const seconds = getMetadataValue(metadata,'Standby TC precall (seconds)')
+  const follow = getMetadataValue(metadata,'GO follow TC').toUpperCase()
+  const timecodeSettings = readTCSettings({
+    seconds: seconds ? Number(seconds) : 45,
+    follow: follow === 'ON' ? true : !follow || follow === 'OFF' ? false : null,
+  })
   const rowsForSubTimer = rows
 
   const projectName =
@@ -214,6 +225,7 @@ export function importProjectFromCsv(
     version: SHOWTIMER_FORMAT_VERSION,
     projectId: crypto.randomUUID(),
     projectName,
+    timecodeSettings,
     createdAt: now,
     updatedAt: now,
     segments,

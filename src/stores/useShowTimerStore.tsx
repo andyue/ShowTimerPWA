@@ -27,6 +27,7 @@ export interface ShowTimerStoreValue {
   timerRun: TimerRunState
   restoreBroadcastState: (project: ShowProject, run: TimerRunState) => void
 
+  setTCSettings: (settings: import('../services/TimecodeSettings').TimecodeSettings) => void
   setProjectName: (name: string) => void
 
   addAct: () => void

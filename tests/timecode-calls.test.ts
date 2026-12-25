@@ -36,3 +36,20 @@ test('replay starting within precall window can call again after passing cue',()
   calls.tick(undefined,cues,45,true,null)
   assert.equal(calls.tick(tc(1450),cues,45,true,null)?.action,'standby')
 })
+
+import { createShowProject } from '../src/models/ShowProject'
+import { createAct } from '../src/models/ShowSegment'
+import { exportProjectToCsv, importProjectFromCsv } from '../src/services/ExcelExporter'
+import { validateShowProject } from '../src/services/JsonProjectService'
+
+test('show file and CSV retain precall and follow, legacy files default to 45 and off',()=>{
+  const show = createShowProject('Music')
+  show.segments.push(createAct('Act 1'))
+  show.timecodeSettings = {seconds:17,follow:true}
+  const csv = exportProjectToCsv(show)
+  assert.deepEqual(importProjectFromCsv(csv).timecodeSettings,show.timecodeSettings)
+  assert.deepEqual(validateShowProject(JSON.parse(JSON.stringify(show))).timecodeSettings,show.timecodeSettings)
+  assert.throws(()=>importProjectFromCsv(csv.replace('ON','MAYBE')))
+  const legacy = csv.split('\r\n').filter(row=>!row.includes('Standby TC')&&!row.includes('GO follow TC')).join('\r\n')
+  assert.deepEqual(importProjectFromCsv(legacy).timecodeSettings,{seconds:45,follow:false})
+})

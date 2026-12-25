@@ -1,5 +1,5 @@
 import { TimecodeCalls, timedCues } from '../services/TimecodeCalls'
-import { getTCSettings } from '../services/TimecodeSettings'
+import { readTCSettings } from '../services/TimecodeSettings'
 import { sharedTC, subscribe, watchTC } from '../services/MidiClock'
 import { useLocalOsc } from './useLocalOsc'
 import { storageKey } from '../services/BuildEnvironment'
@@ -257,7 +257,7 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
     const socket = broadcastSocket.current
     if (!supportsAttention || !joined.current || socket?.readyState !== WebSocket.OPEN ||
         socket.bufferedAmount > 256*1024) return calls.disarm()
-    const {seconds,follow} = getTCSettings()
+    const {seconds,follow} = readTCSettings(store.project.timecodeSettings)
     const current = attention ? (attention.phase === 'active' ? attention.cueMarkId ?? '' : '') : null
     const call = calls.tick(sharedTC(),cues,seconds,follow,current)
     if (!call) return

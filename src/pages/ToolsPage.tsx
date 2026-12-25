@@ -90,7 +90,7 @@ export default function ToolsPage({ layout }: { layout: ToolLayout }) {
       </header>
 
       <ToolStack layout={layout}>{{
-        timecode: <MtcPanel />,
+        timecode: <MtcPanel key={project.projectId} />,
         timer: <>
           <label className="field">
             <span>Slide or not</span>
