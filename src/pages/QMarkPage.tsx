@@ -1,3 +1,4 @@
+import CueTC from '../components/CueTC'
 import { useConnections } from '../stores/ConnectionsContext'
 import MarkTimeEditor from '../components/MarkTimeEditor'
 import ScreenReminderClock from '../components/ScreenReminderClock'
@@ -30,7 +31,7 @@ export default function QMarkPage() {
     deleteCueMark,
     moveCueMark,
     setCueMarkTags,
-    updateCueMarkTime,
+    setCueTC, updateCueMarkTime,
     setSelectedTagIds,
   } = useShowTimerStore()
 
@@ -269,6 +270,7 @@ export default function QMarkPage() {
                             }
                           />
                         </label>
+                        <CueTC number={index+1} value={cueMark.timecode} save={tc=>setCueTC(cueMark.id,tc)} />
                       </td>
 
                       <td className="qmark-color-cell">

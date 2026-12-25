@@ -49,3 +49,23 @@ export class Decoder {
     return ((((h&31)*60+m)*60+s)*25+f+advance)%day
   }
 }
+
+export function optionalTC(value: unknown) {
+  if (value == null || value === '') return undefined
+  if (typeof value !== 'string' || parseTC(value) === null) throw Error('Invalid timecode. Use HH:MM:SS:FF at 25 fps.')
+  return value
+}
+
+export interface SharedTC {
+  mode: 'IN' | 'OUT'
+  frame: number
+  running: boolean
+  status: string
+}
+
+export function projectTC(tc: SharedTC, age: number) {
+  if (!Number.isInteger(tc.frame) || tc.frame < 0 || tc.frame >= day ||
+      !['IN','OUT'].includes(tc.mode) || typeof tc.status !== 'string') return null
+  if (age > 6000 || age < -1500) return 'Sync lost'
+  return formatTC(tc.frame + (tc.running ? Math.floor(Math.max(0, age)/40) : 0))
+}

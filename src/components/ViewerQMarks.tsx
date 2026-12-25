@@ -54,7 +54,7 @@ export default memo(function ViewerQMarks({ marks: receivedMarks, tags = emptyTa
             <td>{index + 1}</td>
             <td className="viewer-mark-time"><FitTime>{formatTimerSeconds(mark.elapsedSeconds)}</FitTime></td>
             <td>{mark.segmentName}</td>
-            <td className="viewer-mark-note">{mark.note || <span className="viewer-mark-placeholder">Q{index + 1}</span>}</td>
+            <td className="viewer-mark-note">{typeof mark.timecode === 'string' && <strong className="cue-stamp">TC {mark.timecode}</strong>}{mark.note || <span className="viewer-mark-placeholder">Q{index + 1}</span>}</td>
           </tr>,
         )}</tbody>
       </table>

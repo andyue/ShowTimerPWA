@@ -660,6 +660,9 @@ export function ShowTimerProvider({
     })),
     addCueMark,
     moveCueMark,
+    setCueTC: (id, timecode) => updateProject(current => ({
+      ...current, cueMarks: current.cueMarks.map(mark => mark.id === id ? {...mark,timecode} : mark),
+    })),
     updateCueMarkTime: (id, seconds) => {
       if (!Number.isFinite(seconds) || seconds < 0) return
       updateProject(current => ({ ...current, cueMarks: current.cueMarks.map(mark => mark.id === id ? { ...mark, elapsedSeconds: seconds } : mark) }))

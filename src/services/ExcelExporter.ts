@@ -1,3 +1,4 @@
+import { optionalTC } from './Mtc25'
 import { parseCueTags, parseTagIds } from './CueTags'
 import { parseSubTimer } from './SubTimer'
 import { sortCueMarks } from './CueMarkOrder'
@@ -136,6 +137,7 @@ export function exportProjectToCsv(
       'Note',
       'Display Order',
       'Tag IDs',
+      'Timecode 25 fps',
     ],
     ...getSortedCueMarks(project).map(
       (cueMark) => [
@@ -153,6 +155,7 @@ export function exportProjectToCsv(
         cueMark.note,
         cueMark.displayOrder ?? '',
         JSON.stringify(cueMark.tagIds ?? []),
+        cueMark.timecode ?? '',
       ],
     ),
   ]
@@ -437,6 +440,7 @@ function parseCueMarks(
             getCell(row, headers, 'Type'),
           ) ?? segment.type,
         elapsedSeconds,
+        timecode: optionalTC(getCell(row, headers, 'Timecode 25 fps')),
         tagIds: parseTagIds(JSON.parse(getCell(row, headers, 'Tag IDs') || '[]')),
         note: getCell(row, headers, 'Note'),
         displayOrder: parseNonNegativeInteger(getCell(row, headers, 'Display Order')) ?? undefined,

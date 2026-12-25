@@ -1,3 +1,4 @@
+import ViewerTC from '../components/ViewerTC'
 import ClientTools from '../components/ClientTools'
 import { useTagFilter } from '../services/useTagFilter'
 import { storageKey } from '../services/BuildEnvironment'
@@ -252,6 +253,7 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
     <h1>{snapshot?.projectName || 'ShowTimer'}</h1>
     <h2>{snapshot?.status === 'finished' ? 'Show completed' : snapshot?.segment?.name || 'Waiting for broadcast'}</h2>
     <WallClock />
+    {snapshot?.mtc && <ViewerTC tc={snapshot.mtc} captured={snapshot.capturedAtMs} offset={clock.offset} online={status.startsWith('Synced')} />}
     <div className="viewer-time"><FitTime>{formatTimerSeconds(display)}</FitTime></div>
     {snapshot?.status === 'paused' && <div className="pause-banner"><strong>Show paused</strong><span>Current pause {formatTimerSeconds((times?.currentPauseMs ?? 0) / 1000)}</span></div>}
     {snapshot?.status === 'idle' && <p>Ready</p>}

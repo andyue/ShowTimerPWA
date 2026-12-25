@@ -1,3 +1,4 @@
+import { clientPath } from '../services/ClientLink'
 import { storageKey } from '../services/BuildEnvironment'
 import { useEffect, useState } from 'react'
 import QRCode from 'qrcode'
@@ -41,20 +42,28 @@ export default function ConnectionsPanel() {
     }).catch(() => {})
     return () => controller.abort()
   }, [])
-  const [qr, setQr] = useState('')
+  const [qr, setQr] = useState<{ link: string; src: string } | null>(null)
   const [copyStatus, setCopyStatus] = useState('')
+  const lamp = broadcastStatus === 'Broadcasting' ? 'live'
+    : ['Not broadcasting', 'Broadcast stopped'].includes(broadcastStatus) ? 'off'
+    : 'warning'
   const link = room ? viewerUrl(room) : ''
   useEffect(() => {
     let cancelled = false
-    if (link) QRCode.toDataURL(link, { width: 240, margin: 2 }).then(value => { if (!cancelled) setQr(value) }).catch(() => {})
+    if (link) QRCode.toDataURL(link, { width: 240, margin: 2 }).then(value => { if (!cancelled) setQr({ link, src: value }) }).catch(() => {})
     return () => { cancelled = true }
   }, [link])
   return <>
     <section className="connection-panel">
+      {!lan && <CopyClientLink />}
+      {link && qr?.link === link && (
+        <img className="broadcast-qr" width="240" height="240" src={qr.src} alt="Broadcast viewer QR code" />
+      )}
+      {!lan && !room && <OpenViewerLink />}
       {lan && <h3>LAN broadcast</h3>}
-      <p role="status">{broadcastStatus}</p>
-      <p className="section-note" role="status">{attentionStatus}</p>
-      <p className="section-note">Broadcast timers, Q Marks and notes to read-only viewers.</p>
+      <p className="broadcast-lamp" data-state={lamp} role="status">{broadcastStatus}</p>
+      {lamp === 'live' && (attentionStatus.startsWith('Network busy') || attentionStatus.startsWith('Update the sync server')) &&
+        <p className="section-note" role="status">{attentionStatus}</p>}
       {lan ? <>
         <p>Connect viewers to the same Wi-Fi, start broadcasting, then scan the QR code.</p>
         {lan.viewerBases.length > 0 ? <label className="field"><span>LAN address for viewers</span>
@@ -70,7 +79,6 @@ export default function ConnectionsPanel() {
         <p className="section-note">Keep the controller and host running. After changing Wi-Fi or IP, restart and share a new QR code. Choose an address on the viewers network.</p>
       </> : <>
       <label className="field"><span>Room creation key</span><input type="password" autoComplete="off" value={key} onChange={e => setKey(e.target.value)} /></label>
-      <p className="section-note">Enter the key to start broadcasting, then share the QR code with viewers.</p>
       <details><summary>Advanced connection settings</summary>
         <label className="field"><span>Sync service URL</span><input disabled={!!room} placeholder={defaultSyncUrl} value={url} onChange={e => setUrl(e.target.value)} /></label>
         <button disabled={!!room} onClick={() => { setUrl(defaultSyncUrl); localStorage.removeItem(SERVICE_STORAGE_KEY) }}>Restore default service</button>
@@ -82,9 +90,7 @@ export default function ConnectionsPanel() {
       </div>
       </>}
       <BroadcastHandoffPanel serviceUrl={lan?.serviceUrl ?? url} />
-      {!lan && !room && <OpenViewerLink />}
       {link && <div className="broadcast-share">
-        {qr && <img width="240" height="240" src={qr} alt="Broadcast viewer QR code" />}
         <input className="share-link" aria-label="Viewer link" readOnly value={link} onFocus={e => e.target.select()} />
         <a href={link} target="_blank" rel="noreferrer">Open read-only viewer</a>
         <button onClick={async () => { try { await navigator.clipboard.writeText(link); setCopyStatus('Copied') } catch { setCopyStatus('Select and copy the link above') } }}>Copy viewer link</button>
@@ -93,6 +99,34 @@ export default function ConnectionsPanel() {
     </section>
     {import.meta.env.MODE === 'lan' && <LocalOscPanel />}
   </>
+}
+
+function CopyClientLink() {
+  const [result, setResult] = useState<'idle' | 'copied' | 'manual'>('idle')
+  const href = new URL(clientPath(), location.origin).href
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(href)
+      setResult('copied')
+    } catch {
+      setResult('manual')
+    }
+  }
+
+  return <div className="client-share">
+    <button type="button" onClick={copy}>
+      <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+        <rect x="7" y="7" width="10" height="11" rx="2" />
+        <path d="M13 5V4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2" />
+      </svg>
+      Copy Client PWA
+    </button>
+    {result === 'copied' && <small role="status">Client PWA link copied.</small>}
+    {result === 'manual' && <label className="field">
+      <span>Copy this Client PWA link</span>
+      <input readOnly value={href} onFocus={event => event.target.select()} />
+    </label>}
+  </div>
 }
 
 function LocalOscPanel() {

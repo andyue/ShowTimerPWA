@@ -126,3 +126,27 @@ export function play() {
   pump()
 }
 window.addEventListener('pagehide', () => { void mode('Off') })
+
+export function sharedTC() {
+  const { mode, id, status, frame, playing } = state
+  if (mode === 'Off' || !id || state.busy) return
+  return { mode, status, frame: playing ? position() : frame, running: playing || status === 'Locked' }
+}
+
+// The regular heartbeat corrects drift. Publish transitions and jumps promptly.
+export function watchTC(send: () => void) {
+  let previous = sharedTC()
+  let at = performance.now()
+  let pending = 0
+  const unsubscribe = subscribe(() => {
+    const next = sharedTC()
+    const now = performance.now()
+    const change = previous?.mode !== next?.mode || previous?.status !== next?.status ||
+      (next && previous && (next.running ?
+        Math.abs(next.frame - previous.frame - (now-at)/40) > 3 : next.frame !== previous.frame))
+    previous = next
+    at = now
+    if (change && !pending) pending = window.setTimeout(() => { pending = 0; send() }, 60)
+  })
+  return () => { unsubscribe(); window.clearTimeout(pending) }
+}

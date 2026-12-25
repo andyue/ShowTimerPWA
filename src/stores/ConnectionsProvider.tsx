@@ -1,3 +1,4 @@
+import { sharedTC, watchTC } from '../services/MidiClock'
 import { useLocalOsc } from './useLocalOsc'
 import { storageKey } from '../services/BuildEnvironment'
 import { ATTENTION_CAPABILITY, type AttentionTarget } from '../services/Attention'
@@ -68,7 +69,7 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
     if (joined.current && broadcastSocket.current?.readyState === WebSocket.OPEN) {
       if (pendingHandoffProject.current && pendingHandoffProject.current !== store.project) return
       pendingHandoffProject.current = null
-      const message = JSON.stringify({ type: 'publish', snapshot: { ...makeSnapshot(store.project, store.timerRun, Date.now(), offset.current), attention } })
+      const message = JSON.stringify({ type: 'publish', snapshot: { ...makeSnapshot(store.project, store.timerRun, Date.now(), offset.current), mtc: sharedTC(), attention } })
       if (new TextEncoder().encode(message).byteLength > 8 * 1024 * 1024) {
         setBroadcastStatus('Broadcast exceeds 8 MB. Export a backup and shorten Q Mark notes. Local timers remain available.')
         return
@@ -97,6 +98,7 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
     store.restoreBroadcastState(state.project, state.run)
     setAttention(state.attention)
   })
+  useEffect(() => watchTC(() => publish()), [])
   // nowMs is just a local display tick; publish transitions immediately and heartbeat every 3s.
   const runKey = JSON.stringify({ ...store.timerRun, nowMs: 0 })
   useEffect(() => { publish() }, [runKey, store.project, attention])

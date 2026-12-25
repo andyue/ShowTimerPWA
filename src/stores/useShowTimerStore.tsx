@@ -69,6 +69,7 @@ export interface ShowTimerStoreValue {
   setCueTags: (tags: CueTag[]) => void
   setCueMarkTags: (id: string, ids: string[]) => void
   addCueMark: (tagIds?: string[]) => void
+  setCueTC: (id: string, timecode?: string) => void
   updateCueMarkTime: (id: string, seconds: number) => void
   updateCueMarkNote: (
     cueMarkId: string,

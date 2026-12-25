@@ -1,3 +1,4 @@
+import { optionalTC } from './Mtc25'
 import { parseCueTags, parseTagIds } from './CueTags'
 import { parseSubTimer } from './SubTimer'
 import { parsePauseRecords } from './PauseValidation'
@@ -189,6 +190,7 @@ function validateCueMark(
 
   return {
     ...(Number.isInteger(value.displayOrder) && Number(value.displayOrder) >= 0 ? { displayOrder: Number(value.displayOrder) } : {}),
+    timecode: optionalTC(value.timecode),
     tagIds: parseTagIds(value.tagIds),
     id: value.id,
     label: value.label,

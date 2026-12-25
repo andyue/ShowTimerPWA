@@ -24,7 +24,6 @@ export default function ToolsPage({ layout }: { layout: ToolLayout }) {
     deleteSegment,
     exportExcel,
     importExcel,
-    resetShow,
     resetProject,
   } = useShowTimerStore()
 
@@ -70,16 +69,6 @@ export default function ToolsPage({ layout }: { layout: ToolLayout }) {
       setImportMessage(message)
 
       window.alert(message)
-    }
-  }
-
-  function handleResetShow() {
-    const confirmed = window.confirm(
-      'Reset this show run? Segments and Q Marks will be kept. Results and timers will be reset.',
-    )
-
-    if (confirmed) {
-      resetShow()
     }
   }
 
@@ -173,17 +162,19 @@ export default function ToolsPage({ layout }: { layout: ToolLayout }) {
             <button
               type="button"
               disabled={isActive}
+              data-segment-type="act"
               onClick={addAct}
             >
-              Add Act
+              ACT
             </button>
 
             <button
               type="button"
               disabled={isActive}
+              data-segment-type="intermission"
               onClick={addIntermission}
             >
-              Add Intermission
+              Intermission
             </button>
           </div>
 
@@ -197,15 +188,13 @@ export default function ToolsPage({ layout }: { layout: ToolLayout }) {
                 (segment, index) => (
                   <article
                     className="segment-editor"
+                    data-segment-type={segment.type}
                     key={segment.id}
                   >
-                    <div className="segment-order">
-                      {index + 1}
-                    </div>
-
                     <div className="segment-editor-content">
                       <label className="field compact-field">
                         <span>
+                          <strong className="segment-order" aria-hidden="true">{index + 1}</strong>
                           {segment.type === 'act'
                             ? 'Act Name'
                             : 'Intermission Name'}
@@ -237,12 +226,6 @@ export default function ToolsPage({ layout }: { layout: ToolLayout }) {
                           }
                         />
                       )}
-
-                      <div className="segment-type-label">
-                        {segment.type === 'act'
-                          ? 'Act'
-                          : 'Intermission'}
-                      </div>
                     </div>
 
                     <div className="segment-actions">
@@ -299,30 +282,15 @@ export default function ToolsPage({ layout }: { layout: ToolLayout }) {
 
         tags: <CueTagManager />,
 
-        reset: <>
-
-          <div className="reset-control-stack">
-            <button
-              className="reset-button"
-              type="button"
-              onClick={handleResetShow}
-            >
-              Reset Show
-            </button>
-
-            <p className="section-note">
-              Keep the show name, segments and Q Marks. Clear results and reset timers for this run.
-            </p>
-          </div>
-
+        reset: (
           <button
             className="danger-button reset-button"
             type="button"
             onClick={handleResetProject}
           >
-            Reset Show File
+            Reset ALL
           </button>
-        </>,
+        ),
         broadcast: <ConnectionsPanel />,
         help: <div className="resource-links">
           <a href="https://github.com/andyue/ShowTimerPWA" target="_blank" rel="noopener noreferrer">GitHub project ↗</a>

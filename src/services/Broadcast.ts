@@ -7,6 +7,7 @@ import { getPausedMs } from './TimerEngine'
 
 import type { PersistentAttention } from './PersistentAttention'
 export interface BroadcastSnapshot {
+  mtc?: import('./Mtc25').SharedTC
   attention?: PersistentAttention | null
   cueTags?: CueTag[]
   cueMarks?: CueMark[]
@@ -30,7 +31,7 @@ export function makeSnapshot(project: ShowProject, run: TimerRunState, nowMs: nu
     cueMarks: sortCueMarks(project.cueMarks).map(mark => ({
       id: mark.id, label: mark.label, segmentId: mark.segmentId, segmentOrder: mark.segmentOrder,
       segmentName: mark.segmentName, segmentType: mark.segmentType, elapsedSeconds: mark.elapsedSeconds,
-      tagIds: mark.tagIds ?? [],
+      timecode: mark.timecode, tagIds: mark.tagIds ?? [],
       note: mark.note, createdAt: mark.createdAt,
     })),
     projectName: project.projectName,
