@@ -86,9 +86,17 @@ export default function TimerPage() {
         </h1>
       </header>
 
-      <div className="timer-clock-row" data-segment-type={currentSegment?.type}>
+      <div className="timer-clock-row">
       <WallClock />
-      <ScreenReminderClock className="timer-display">
+      <ScreenReminderClock
+        className={
+          currentSegment?.type ===
+            'intermission' &&
+          (timerRun.status === 'running' || timerRun.status === 'paused')
+            ? 'timer-display countdown-display'
+            : 'timer-display'
+        }
+      >
         {formatTimerSeconds(displaySeconds)}
       </ScreenReminderClock>
       <SubTimerControl />
