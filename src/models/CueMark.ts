@@ -1,6 +1,7 @@
 import type { SegmentType } from './ShowSegment'
 
 export interface CueMark {
+  timecode?: string
   tagIds?: string[]
   displayOrder?: number
   id: string

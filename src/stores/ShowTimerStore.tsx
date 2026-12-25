@@ -627,6 +627,7 @@ export function ShowTimerProvider({
         localStorage.setItem(RUN_STORAGE_KEY, JSON.stringify({ projectId: nextProject.projectId, run: nextRun }))
       } catch { /* Keep the transferred show active if local storage is full. */ }
     },
+    setTCSettings: timecodeSettings => updateProject(current=>({...current,timecodeSettings})),
     setProjectName,
     addAct,
     addIntermission,
@@ -660,6 +661,9 @@ export function ShowTimerProvider({
     })),
     addCueMark,
     moveCueMark,
+    setCueTC: (id, timecode) => updateProject(current => ({
+      ...current, cueMarks: current.cueMarks.map(mark => mark.id === id ? {...mark,timecode} : mark),
+    })),
     updateCueMarkTime: (id, seconds) => {
       if (!Number.isFinite(seconds) || seconds < 0) return
       updateProject(current => ({ ...current, cueMarks: current.cueMarks.map(mark => mark.id === id ? { ...mark, elapsedSeconds: seconds } : mark) }))

@@ -1,3 +1,5 @@
+import { readTCSettings } from './TimecodeSettings'
+import { optionalTC } from './Mtc25'
 import { parseCueTags, parseTagIds } from './CueTags'
 import { parseSubTimer } from './SubTimer'
 import { sortCueMarks } from './CueMarkOrder'
@@ -56,9 +58,12 @@ export function downloadProjectCsv(
 export function exportProjectToCsv(
   project: ShowProject,
 ) {
+  const tc = readTCSettings(project.timecodeSettings)
   const rows: CsvRow[] = [
     ['Show File', project.projectName || 'Untitled Show'],
     ['Exported At', new Date().toISOString()],
+    ['Standby TC precall (seconds)', tc.seconds],
+    ['GO follow TC', tc.follow ? 'ON' : 'OFF'],
     [],
     ['Segments'],
     [
@@ -136,6 +141,7 @@ export function exportProjectToCsv(
       'Note',
       'Display Order',
       'Tag IDs',
+      'Timecode 25 fps',
     ],
     ...getSortedCueMarks(project).map(
       (cueMark) => [
@@ -153,6 +159,7 @@ export function exportProjectToCsv(
         cueMark.note,
         cueMark.displayOrder ?? '',
         JSON.stringify(cueMark.tagIds ?? []),
+        cueMark.timecode ?? '',
       ],
     ),
   ]
@@ -175,6 +182,13 @@ export function importProjectFromCsv(
     row.map((cell) => cell.trim()),
   )
 
+  const metadata = rows.slice(0,rows.findIndex(row=>row[0]==='Segments'))
+  const seconds = getMetadataValue(metadata,'Standby TC precall (seconds)')
+  const follow = getMetadataValue(metadata,'GO follow TC').toUpperCase()
+  const timecodeSettings = readTCSettings({
+    seconds: seconds ? Number(seconds) : 45,
+    follow: follow === 'ON' ? true : !follow || follow === 'OFF' ? false : null,
+  })
   const rowsForSubTimer = rows
 
   const projectName =
@@ -211,6 +225,7 @@ export function importProjectFromCsv(
     version: SHOWTIMER_FORMAT_VERSION,
     projectId: crypto.randomUUID(),
     projectName,
+    timecodeSettings,
     createdAt: now,
     updatedAt: now,
     segments,
@@ -437,6 +452,7 @@ function parseCueMarks(
             getCell(row, headers, 'Type'),
           ) ?? segment.type,
         elapsedSeconds,
+        timecode: optionalTC(getCell(row, headers, 'Timecode 25 fps')),
         tagIds: parseTagIds(JSON.parse(getCell(row, headers, 'Tag IDs') || '[]')),
         note: getCell(row, headers, 'Note'),
         displayOrder: parseNonNegativeInteger(getCell(row, headers, 'Display Order')) ?? undefined,

@@ -12,8 +12,9 @@ test('multi-tags survive JSON, CSV and broadcast, with legacy support', () => {
   const project = createShowProject('Tagged show')
   const segment = createAct('Act 1'); project.segments.push(segment)
   project.cueTags = [{ id: 'light', name: '燈光', color: '#f87171' }, { id: 'sound', name: '音響', color: '#60a5fa' }]
-  project.cueMarks.push({ id: 'cue', label: 'M1', segmentId: segment.id, segmentOrder: 0, segmentName: segment.name, segmentType: 'act', elapsedSeconds: 1, note: 'GO', createdAt: new Date().toISOString(), tagIds: ['light', 'sound'] })
+  project.cueMarks.push({ id: 'cue', label: 'M1', segmentId: segment.id, segmentOrder: 0, segmentName: segment.name, segmentType: 'act', elapsedSeconds: 1, timecode: '01:02:03:24', note: 'GO', createdAt: new Date().toISOString(), tagIds: ['light', 'sound'] })
   for (const restored of [validateShowProject(JSON.parse(JSON.stringify(project))), importProjectFromCsv(exportProjectToCsv(project))]) {
+    assert.equal(restored.cueMarks[0].timecode, '01:02:03:24')
     assert.deepEqual(restored.cueTags, project.cueTags)
     assert.deepEqual(restored.cueMarks[0].tagIds, ['light', 'sound'])
   }

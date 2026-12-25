@@ -1,3 +1,5 @@
+import { readTCSettings } from './TimecodeSettings'
+import { optionalTC } from './Mtc25'
 import { parseCueTags, parseTagIds } from './CueTags'
 import { parseSubTimer } from './SubTimer'
 import { parsePauseRecords } from './PauseValidation'
@@ -88,6 +90,7 @@ export function validateShowProject(
     version: value.version,
     projectId: value.projectId,
     projectName: value.projectName,
+    timecodeSettings: readTCSettings(value.timecodeSettings),
     createdAt: value.createdAt,
     updatedAt: new Date().toISOString(),
 
@@ -189,6 +192,7 @@ function validateCueMark(
 
   return {
     ...(Number.isInteger(value.displayOrder) && Number(value.displayOrder) >= 0 ? { displayOrder: Number(value.displayOrder) } : {}),
+    timecode: optionalTC(value.timecode),
     tagIds: parseTagIds(value.tagIds),
     id: value.id,
     label: value.label,

@@ -1,3 +1,4 @@
+import MtcPanel from '../components/MtcPanel'
 import ToolStack, { type ToolLayout } from '../components/ToolStack'
 import { useActionMode, setActionMode } from '../services/ActionMode'
 import { CueTagManager } from '../components/CueTags'
@@ -89,6 +90,7 @@ export default function ToolsPage({ layout }: { layout: ToolLayout }) {
       </header>
 
       <ToolStack layout={layout}>{{
+        timecode: <MtcPanel key={project.projectId} />,
         timer: <>
           <label className="field">
             <span>Slide or not</span>

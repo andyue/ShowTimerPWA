@@ -21,6 +21,7 @@ export interface ShowProject {
   results: SegmentResult[]
   cueMarks: CueMark[]
   cueTags?: CueTag[]
+  timecodeSettings?: import('../services/TimecodeSettings').TimecodeSettings
   subTimer?: SubTimerState
 }
 
