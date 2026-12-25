@@ -62,12 +62,12 @@ export default function TimerPage() {
         currentSegment.plannedSeconds * 1000 + getPausedMs(timerRun)
       : 0
 
-  const nextSegmentName =
+  const upcomingSegment =
     !isLastSegment &&
     (timerRun.status === 'running' || timerRun.status === 'paused')
       ? project.segments[
           timerRun.currentSegmentIndex + 1
-        ]?.name
+        ]
       : undefined
 
   const currentSegmentNumber =
@@ -86,23 +86,15 @@ export default function TimerPage() {
         </h1>
       </header>
 
-      <div className="timer-clock-row">
+      <div className="timer-clock-row" data-segment-type={currentSegment?.type}>
       <WallClock />
-      <ScreenReminderClock
-        className={
-          currentSegment?.type ===
-            'intermission' &&
-          (timerRun.status === 'running' || timerRun.status === 'paused')
-            ? 'timer-display countdown-display'
-            : 'timer-display'
-        }
-      >
+      <ScreenReminderClock className="timer-display">
         {formatTimerSeconds(displaySeconds)}
       </ScreenReminderClock>
       <SubTimerControl />
       </div>
 
-      {timerRun.status === 'paused' && <div className="pause-banner" role="status">
+      {timerRun.status === 'paused' && <div className="pause-banner" data-segment-type={currentSegment?.type} role="status">
         <strong>Show paused</strong>
         <span>Current pause {formatTimerSeconds((timerRun.nowMs - timerRun.pauses.at(-1)!.startedAtMs) / 1000)}</span>
       </div>}
@@ -111,14 +103,7 @@ export default function TimerPage() {
         <SubTimerHistory />
         {(timerRun.status === 'running' || timerRun.status === 'paused') &&
           currentSegment && (
-            <section
-              className={
-                currentSegment.type ===
-                'intermission'
-                  ? 'running-summary intermission-summary'
-                  : 'running-summary'
-              }
-            >
+            <section className="running-summary" data-segment-type={currentSegment.type}>
               <h2>{currentSegment.name}</h2>
               <PauseHistory pauses={timerRun.pauses} nowMs={timerRun.nowMs} onNote={updatePauseNote} />
 
@@ -179,7 +164,7 @@ export default function TimerPage() {
         <h2>Current Segment</h2>
 
         {currentSegment ? (
-          <div className="current-segment-card">
+          <div className="current-segment-card" data-segment-type={currentSegment.type}>
             <div>
               <strong>{currentSegment.name}</strong>
 
@@ -221,6 +206,7 @@ export default function TimerPage() {
               (segment, index) => (
                 <div
                   className="review-row"
+                  data-segment-type={segment.type}
                   key={segment.id}
                 >
                   <div>
@@ -262,6 +248,7 @@ export default function TimerPage() {
             {project.results.map((result) => (
               <div
                 className="review-row"
+                data-segment-type={result.segmentType}
                 key={result.id}
               >
                 <div>
@@ -288,7 +275,7 @@ export default function TimerPage() {
         )}
       </div>
 
-      <div className="timer-action-bar" key={`${project.projectId}:${currentSegment?.id}:${timerRun.status}:${timerRun.startedAtIso}`}>
+      <div className="timer-action-bar" data-segment-type={timerRun.status === "finished" ? undefined : currentSegment?.type} key={`${project.projectId}:${currentSegment?.id}:${timerRun.status}:${timerRun.startedAtIso}`}>
         {timerRun.status === 'running' && <GuardedAction className="secondary-button pause-button" onClick={pauseShow}>Pause</GuardedAction>}
         {timerRun.status === 'paused' && <>
           <GuardedAction className="primary-button" onClick={resumeShow}>Resume</GuardedAction>
@@ -299,13 +286,14 @@ export default function TimerPage() {
           <GuardedAction
             className="primary-button"
             type="button"
+            segmentType={upcomingSegment?.type}
             onClick={nextSegment}
           >
             {isLastSegment
               ? 'Finish'
               : `Next${
-                  nextSegmentName
-                    ? `: ${nextSegmentName}`
+                  upcomingSegment?.name
+                    ? `: ${upcomingSegment.name}`
                     : ''
                 }`}
           </GuardedAction>

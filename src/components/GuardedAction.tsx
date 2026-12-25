@@ -8,6 +8,7 @@ interface Props {
   disabled?: boolean
   onClick: () => void
   type?: 'button'
+  segmentType?: import('../models/ShowSegment').SegmentType
   confirmation?: string
 }
 
@@ -16,7 +17,7 @@ export default function GuardedAction(props: Props) {
   return <ActionControl key={mode} {...props} slide={mode === 'slide'} />
 }
 
-function ActionControl({ children: label, className, disabled, onClick, confirmation, slide }: Props & { slide: boolean }) {
+function ActionControl({ children: label, className, disabled, onClick, confirmation, slide, segmentType }: Props & { slide: boolean }) {
   const track = useRef<HTMLDivElement>(null)
   const drag = useRef<{ id: number; start: number; distance: number } | null>(null)
   const [offset, setOffset] = useState(0)
@@ -60,8 +61,8 @@ function ActionControl({ children: label, className, disabled, onClick, confirma
     cancel()
     if (complete) execute()
   }
-  if (!slide) return <button type="button" className={className} disabled={disabled} onClick={confirm}>{label}</button>
-  return <div ref={track} className={`guarded-slide ${className}`} data-disabled={disabled || undefined}>
+  if (!slide) return <button type="button" className={className} data-segment-type={segmentType} disabled={disabled} onClick={confirm}>{label}</button>
+  return <div ref={track} data-segment-type={segmentType} className={`guarded-slide ${className}`} data-disabled={disabled || undefined}>
     <span className="guarded-slide-label">{label}<small>Slide fully right, then release</small></span>
     <button
       type="button" className="guarded-slide-thumb" aria-label={label}
