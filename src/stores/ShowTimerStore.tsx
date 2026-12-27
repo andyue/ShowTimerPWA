@@ -494,21 +494,8 @@ export function ShowTimerProvider({
   const selectedTagIds = tagSelection.projectId === project.projectId ? tagSelection.ids.filter(id => project.cueTags?.some(tag => tag.id === id)) : []
 
   function addCueMark(tagIds = selectedTagIds) {
-    if (
-      timerRun.status !== 'running' ||
-      timerRun.currentSegmentIndex < 0
-    ) {
-      return
-    }
-
-    const segment =
-      project.segments[
-        timerRun.currentSegmentIndex
-      ]
-
-    if (!segment) {
-      return
-    }
+    const active = timerRun.status === 'running' || timerRun.status === 'paused'
+    const segment = active ? project.segments[timerRun.currentSegmentIndex] : undefined
 
     const now = new Date()
     const elapsedSeconds =
@@ -528,10 +515,10 @@ export function ShowTimerProvider({
               currentProject.cueMarks,
             )
           }`,
-          segmentId: segment.id,
-          segmentOrder: segment.order,
-          segmentName: segment.name,
-          segmentType: segment.type,
+          segmentId: segment?.id ?? '',
+          segmentOrder: segment?.order ?? 0,
+          segmentName: segment?.name ?? 'Note',
+          segmentType: segment?.type ?? 'act',
           elapsedSeconds,
           note: '',
           tagIds: tagIds.filter(id => currentProject.cueTags?.some(tag => tag.id === id)),

@@ -1632,3 +1632,20 @@ button.cue-reminder-trigger { min-width: 2rem; min-height: 2rem; }
   border-color: white;
   color: var(--segment-surface);
 }
+
+.qmark-page > .mark-hotkey {
+  align-self: center;
+  flex: none;
+  padding: 5px 14px;
+  border: 1px solid #526171;
+  border-radius: 16px;
+  background: #19212a;
+  color: #c6d2de;
+  font: 600 13px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+}
+.qmark-page > .mark-hotkey[aria-pressed=true] {
+  color: #102225;
+  background: var(--tc-ink);
+  border-color: var(--tc-ink);
+}

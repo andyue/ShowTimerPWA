@@ -146,15 +146,13 @@ export function exportProjectToCsv(
     ...getSortedCueMarks(project).map(
       (cueMark) => [
         cueMark.label,
-        cueMark.segmentOrder + 1,
-        cueMark.segmentType === 'act'
+        cueMark.segmentId ? cueMark.segmentOrder + 1 : '',
+        !cueMark.segmentId ? 'Note' : cueMark.segmentType === 'act'
           ? 'Act'
           : 'Intermission',
         cueMark.segmentName,
-        formatTimerSeconds(
-          cueMark.elapsedSeconds,
-        ),
-        cueMark.elapsedSeconds,
+        cueMark.segmentId ? formatTimerSeconds(cueMark.elapsedSeconds) : '',
+        cueMark.segmentId ? cueMark.elapsedSeconds : '',
         cueMark.createdAt,
         cueMark.note,
         cueMark.displayOrder ?? '',
@@ -199,12 +197,6 @@ export function importProjectFromCsv(
     getSectionRows(rows, 'Segments'),
   )
 
-  if (segments.length === 0) {
-    throw new Error(
-      'Excel import failed: no Segments data found.',
-    )
-  }
-
   const results = parseResults(
     getSectionRows(
       rows,
@@ -217,6 +209,12 @@ export function importProjectFromCsv(
     getSectionRows(rows, 'Marks'),
     segments,
   )
+
+  if (segments.length === 0 && cueMarks.length === 0) {
+    throw new Error(
+      'Excel import failed: no Segments data found.',
+    )
+  }
 
   const now = new Date().toISOString()
 
@@ -411,7 +409,8 @@ function parseCueMarks(
     getHeaderAndDataRows(sectionRows)
 
   return dataRows.flatMap((row) => {
-    const segment = getSegmentByOrder(
+    const standalone = getCell(row, headers, 'Type') === 'Note'
+    const segment = standalone ? { id:'', order:0, name:'Note', type:'act' as const } : getSegmentByOrder(
       segments,
       getCell(row, headers, 'Segment Order'),
     )

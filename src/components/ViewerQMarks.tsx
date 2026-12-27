@@ -52,7 +52,7 @@ export default memo(function ViewerQMarks({ marks: receivedMarks, tags = emptyTa
         <tbody>{visible.length === 0 ? <tr><td colSpan={4} className="viewer-marks-empty">No matching Q Marks</td></tr> : visible.map(({ mark, index }) =>
           <tr className={mark.id === reminder?.cueMarkId ? "cue-reminder-row" : undefined} key={mark.id === reminder?.cueMarkId ? `${mark.id}:${reminder.id}` : mark.id} data-mark-id={mark.id} style={{ backgroundImage: cueRowBackground(mark, tags) }}>
             <td>{index + 1}</td>
-            <td className="viewer-mark-time"><FitTime>{formatTimerSeconds(mark.elapsedSeconds)}</FitTime></td>
+            <td className="viewer-mark-time"><FitTime>{!mark.segmentId && mark.segmentName === 'Note' ? '—' : formatTimerSeconds(mark.elapsedSeconds)}</FitTime></td>
             <td>{mark.segmentName}</td>
             <td className="viewer-mark-note">{typeof mark.timecode === 'string' && <strong className="cue-stamp">TC {mark.timecode}</strong>}{mark.note || <span className="viewer-mark-placeholder">Q{index + 1}</span>}</td>
           </tr>,

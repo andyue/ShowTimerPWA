@@ -13,7 +13,7 @@ export function useLocalOsc() {
       case 'pause': store.pauseShow(); break
       case 'resume': store.resumeShow(); break
       case 'next': if (store.timerRun.status === 'running') store.nextSegment(); break
-      case 'mark': store.addCueMark(); break
+      case 'mark': if (store.timerRun.status === 'running') store.addCueMark(); break
     }
     setOscStatus(`Connected · received ${name}`)
   })

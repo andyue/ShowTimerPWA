@@ -43,7 +43,7 @@ test('pause, restore after reload, resume, net cue time, finish paused with comp
   const frozen = await panel.locator('.timer-display').textContent()
   await expect(panel.locator('.pause-banner')).toContainText('Current pause 00:00:01', { timeout: 4000 })
   await expect(panel.locator('.timer-display')).toHaveText(frozen!)
-  await expect(page.locator('.desktop-layout').getByRole('button', { name: 'Add Mark' })).toBeDisabled()
+  await expect(page.locator('.desktop-layout').getByRole('button', { name: 'Add Mark' })).toBeEnabled()
   await page.reload()
   await expect(panel.locator('.pause-banner')).toContainText('Show paused')
   await expect(panel.locator('.timer-display')).toHaveText(frozen!)

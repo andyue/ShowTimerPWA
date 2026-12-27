@@ -2,7 +2,7 @@ import CueTC from '../components/CueTC'
 import { useConnections } from '../stores/ConnectionsContext'
 import MarkTimeEditor from '../components/MarkTimeEditor'
 import ScreenReminderClock from '../components/ScreenReminderClock'
-import { useTagFilter } from '../services/useTagFilter'
+import { useMarkControls } from '../stores/MarkControls'
 import WallClock from '../components/WallClock'
 import { TagChoices, TagDropdown } from '../components/CueTags'
 import { matchesTags, cueRowBackground } from '../services/CueTags'
@@ -27,21 +27,15 @@ export default function QMarkPage() {
   const {
     project,
     timerRun,
-    addCueMark,
     updateCueMarkNote,
     deleteCueMark,
     moveCueMark,
     setCueMarkTags,
     setCueTC, updateCueMarkTime,
-    setSelectedTagIds,
   } = useShowTimerStore()
 
-  const [filter, setFilter] = useTagFilter(`qmarks:${project.projectId}`)
+  const {enabled,toggle,add,filter:effectiveFilter,setFilter} = useMarkControls()
   const tags = project.cueTags ?? []
-  const effectiveFilter = filter.filter(id => id === 'untagged' || tags.some(tag => tag.id === id))
-
-  const canAddCueMark =
-    timerRun.status === 'running'
 
   const currentSegment =
     (timerRun.status === 'running' || timerRun.status === 'paused')
@@ -129,7 +123,7 @@ export default function QMarkPage() {
     <section className="page qmark-page">
       <div className="page-content qmark-page-content">
         <div className="mark-filter qmark-top-filter" aria-label="Q Mark filter" title="Selected tags also apply to new Q Marks. All or Untagged creates untagged marks.">
-          <span>Show tags</span><TagChoices tags={tags} selected={effectiveFilter} onChange={ids => { setFilter(ids); setSelectedTagIds(ids.filter(id => id !== 'untagged')) }} filter />
+          <span>Show tags</span><TagChoices tags={tags} selected={effectiveFilter} onChange={setFilter} filter />
         </div>
         <div className="qmark-mobile-clock-row">
         {currentSegment ? (
@@ -240,7 +234,7 @@ export default function QMarkPage() {
                       <td><button type="button" className="cue-reminder-trigger" disabled={!canSendAttention} title={attentionStatus} aria-label={`Remind viewers of Q${index + 1}`} onClick={() => sendAttention('cue', cueMark.id)}>{index + 1}</button></td>
 
                       <td className="qmark-table-time">
-                        <MarkTimeEditor seconds={cueMark.elapsedSeconds} number={index + 1} onChange={seconds => updateCueMarkTime(cueMark.id, seconds)} />
+                        {!cueMark.segmentId && cueMark.segmentName === 'Note' ? '—' : <MarkTimeEditor seconds={cueMark.elapsedSeconds} number={index + 1} onChange={seconds => updateCueMarkTime(cueMark.id, seconds)} />}
                       </td>
 
                       <td className="qmark-table-act">
@@ -261,6 +255,9 @@ export default function QMarkPage() {
                               `Q${index + 1}`
                             }
                             rows={1}
+                            onKeyDown={event=>{
+                              if (enabled && event.key==='Escape' && !event.nativeEvent.isComposing) event.currentTarget.blur()
+                            }}
                             onChange={(
                               event,
                             ) =>
@@ -300,11 +297,14 @@ export default function QMarkPage() {
         </div>
       </div>
 
+      <button type="button" className="mark-hotkey" aria-pressed={enabled}
+        title="Space adds one mark outside text fields. Enter toggles this shortcut."
+        onClick={event=>{ toggle(); event.currentTarget.blur() }}>Space · {enabled ? 'ON' : 'OFF'}</button>
       <button
         className="primary-button qmark-mark-button"
         type="button"
-        disabled={!canAddCueMark}
-        onClick={() => addCueMark(effectiveFilter.filter(id => id !== 'untagged'))}
+        aria-keyshortcuts={enabled ? 'Space' : undefined}
+        onClick={add}
       >
         Add Mark
       </button>
