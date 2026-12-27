@@ -14,6 +14,11 @@ export class TimecodeCalls {
   private armed?: TCCue
   private previousPosition?: number
 
+  skipWindow(tc:SharedTC|undefined,cues:TCCue[],seconds:number) {
+    if(!tc?.running)return
+    for(const cue of cues)if(cue.frame>=tc.frame && cue.frame-tc.frame<=seconds*25)this.seen.set(cue.id,cue.frame)
+  }
+
   disarm() {
     this.armed = undefined
     this.last = undefined

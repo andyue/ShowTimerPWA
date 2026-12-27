@@ -1649,3 +1649,37 @@ button.cue-reminder-trigger { min-width: 2rem; min-height: 2rem; }
   background: var(--tc-ink);
   border-color: var(--tc-ink);
 }
+
+.history-bar,.client-row-actions,.editor-actions,.client-tc,.edit-access label {
+  display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+}
+.history-bar { margin:4px 0; }
+.history-bar small { color:#b7cbd3; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; }
+.history-bar button,.client-editor button,.client-row-actions button,.viewer-marks .client-add {
+  border:1px solid #436069; border-radius:8px; padding:6px 10px; background:#162830;
+  color:#d7f4f0; cursor:pointer; font:600 14px system-ui;
+}
+.client-editor .save-mark,.viewer-marks .client-add { background:var(--tc-ink); color:var(--tc-surface); }
+.edit-access { background:#10282a; color:var(--tc-ink); padding:10px; border-radius:10px; }
+.edit-access input { width:20px; height:20px; accent-color:var(--tc-ink); }
+.edit-access small { display:block; color:#bcd4dc; margin-top:5px; }
+.client-row-actions { margin-top:5px; white-space:normal; }
+.client-row-actions button { min-height:32px; padding:4px 8px; }
+.client-editor { width:min(420px,95vw); max-height:90dvh; overflow:auto; padding:18px;
+  border:1px solid #446773; border-radius:15px; background:#101b22; color:#edf6f8; }
+.client-editor::backdrop { background:#000b; }
+.client-editor form,.client-editor label {display:grid;gap:8px;min-width:0}
+.client-editor form {gap:14px}
+.client-editor h2 {font-size:18px;margin:0 0 14px;overflow-wrap:anywhere}
+.client-editor textarea,.client-editor input { width:100%; box-sizing:border-box; border:1px solid #45626d;
+  border-radius:8px; padding:9px; background:#081419; color:white; font-size:16px; }
+.client-editor p { color:#ffcca6; overflow-wrap:anywhere; margin:0; }
+.client-tc { align-items:end; color:var(--tc-ink); }
+.client-tc label {flex:1}
+.client-editor button {min-height:38px}
+.client-editor .remove-mark {color:#ffa6a6;margin-right:auto}
+.client-editor .tag-chip[aria-pressed=true] {outline:2px solid var(--tc-ink)}
+
+.viewer-marks header:has(.client-add) {flex-wrap:wrap}
+.viewer-marks .client-space {background:#162830;border:1px solid #436069;border-radius:8px;color:white;font-size:12px;padding:6px}
+.viewer-marks .client-space[aria-pressed=true] {background:#12685f}

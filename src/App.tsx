@@ -12,7 +12,7 @@ import './App.css'
 type PageName = 'tools' | 'timer' | 'qmarks'
 
 function App() {
-  const { project, addCueMark, setSelectedTagIds } = useShowTimerStore()
+  const { undo, redo, project, addCueMark, setSelectedTagIds } = useShowTimerStore()
   const [enabled, setEnabled] = useState(false)
   const [ids, saveFilter] = useTagFilter(`qmarks:${project.projectId}`)
   const filter = ids.filter(id=>id==='untagged' || project.cueTags?.some(tag=>tag.id===id))
@@ -22,11 +22,19 @@ function App() {
   }
   function add() { addCueMark(filter.filter(id=>id!=='untagged')) }
   const onSpace = useEffectEvent((event: KeyboardEvent) => {
-    if (!enabled || event.code !== 'Space' || event.defaultPrevented || event.isComposing ||
-        event.altKey || event.metaKey || event.ctrlKey || event.shiftKey || document.hidden) return
+    if (event.defaultPrevented || event.isComposing || event.altKey || document.hidden) return
     const target = event.target
     if (target instanceof HTMLElement && (target.isContentEditable ||
         target.closest('input, textarea, select, [role="textbox"], [role="dialog"], dialog'))) return
+    if(event.ctrlKey || event.metaKey){
+      const key=event.key.toLowerCase()
+      if(key==='z'||(event.ctrlKey&&key==='y')){
+        event.preventDefault()
+        if(!event.repeat){ if(event.shiftKey||key==='y')redo();else undo() }
+      }
+      return
+    }
+    if(!enabled || event.code!=='Space' || event.shiftKey)return
     // Suppress native button activation even on repeats (including a focused GO).
     event.preventDefault()
     if (!event.repeat) add()

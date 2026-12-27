@@ -5,6 +5,9 @@ import type { BroadcastRoom } from '../services/Broadcast'
 export interface Connections {
   room: BroadcastRoom | null
   broadcastStatus: string
+  editing:boolean
+  supportsEditing:boolean
+  allowEditing:(enabled:boolean)=>void
   canSendAttention: boolean
   attentionStatus: string
   sendAttention: (target: AttentionTarget, cueMarkId?: string) => void

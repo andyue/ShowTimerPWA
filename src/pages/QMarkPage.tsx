@@ -27,6 +27,7 @@ export default function QMarkPage() {
   const {
     project,
     timerRun,
+    undo, redo, undoLabel, redoLabel,
     updateCueMarkNote,
     deleteCueMark,
     moveCueMark,
@@ -122,6 +123,11 @@ export default function QMarkPage() {
   return (
     <section className="page qmark-page">
       <div className="page-content qmark-page-content">
+        <div className="history-bar">
+          <button type="button" disabled={!undoLabel} onClick={undo} title={undoLabel}>↶ Undo</button>
+          <button type="button" disabled={!redoLabel} onClick={redo} title={redoLabel}>↷ Redo</button>
+          <small>{undoLabel || (redoLabel && 'Redo · '+redoLabel)}</small>
+        </div>
         <div className="mark-filter qmark-top-filter" aria-label="Q Mark filter" title="Selected tags also apply to new Q Marks. All or Untagged creates untagged marks.">
           <span>Show tags</span><TagChoices tags={tags} selected={effectiveFilter} onChange={setFilter} filter />
         </div>

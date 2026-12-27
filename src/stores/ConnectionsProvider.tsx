@@ -66,6 +66,31 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
   const roomRef = useRef(room)
   const offset = useRef(0)
   const joined = useRef(false)
+  const [supportsEditing,setSupportsEditing]=useState(false)
+  const [editing,setEditing]=useState(false)
+  const access=useRef<{key:string;show:string}|null>(null)
+  function allowEditing(enabled:boolean) {
+    const socket=broadcastSocket.current
+    if (!joined.current || socket?.readyState!==WebSocket.OPEN || !supportsEditing) return
+    access.current=enabled?{key:crypto.randomUUID(),show:store.project.projectId}:null
+    setEditing(false)
+    socket.send(JSON.stringify({type:'edit-access',key:access.current?.key??null}))
+  }
+  const processEdit=useEffectEvent((socket:WebSocket,message:{key:string;seq:number;actor:string;op:import('../services/CueEdits').Edit})=>{
+    const {key,seq,actor,op}=message
+    if(socket!==broadcastSocket.current || !joined.current || !key || access.current?.key!==key ||
+        access.current.show!==store.project.projectId)return
+    let ok=false
+    try {
+      const protectedCue=attention?.phase==='active' && 'id' in op && op.id===attention.cueMarkId
+      if(!protectedCue)ok=store.receiveEdit(op,'Client '+actor.slice(0,6))
+    } catch { /* Local storage full or invalid operation. Do not acknowledge a write. */ }
+    socket.send(JSON.stringify({type:'edit-result',actor,key,seq,ok}))
+  })
+  const checkShow=useEffectEvent(()=>{
+    if(access.current && access.current.show!==store.project.projectId)allowEditing(false)
+  })
+  useEffect(()=>{checkShow()},[store.project.projectId])
   const pendingHandoffProject = useRef<HandoffState['project'] | null>(null)
   const publish = useEffectEvent(() => {
     if (joined.current && broadcastSocket.current?.readyState === WebSocket.OPEN) {
@@ -114,6 +139,7 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
     let lastPong = Date.now()
     function connect() {
       if (stopped) return
+      access.current=null;setEditing(false)
       joined.current = false
       setSupportsAttention(false)
       setSupportsHandoff(false)
@@ -131,7 +157,14 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
         if (stopped) return
         let data
         try { data = JSON.parse(event.data) } catch { return }
+        if(data.type==='edit')return processEdit(ws,data)
+        if(data.type==='edit-access'){
+          if(!data.key)access.current=null
+          setEditing(!!data.key && access.current?.key===data.key)
+          return
+        }
         if (data.type === 'pong') {
+          setSupportsEditing(data.capabilities?.includes('edit-v1')===true)
           lastPong = Date.now()
           const supported = Array.isArray(data.capabilities) && data.capabilities.includes(ATTENTION_CAPABILITY)
           setSupportsAttention(supported)
@@ -225,6 +258,7 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
       ws.onerror = () => ws.close()
       ws.onclose = () => {
         if (stopped) return
+        access.current=null; setEditing(false); setSupportsEditing(false)
         joined.current = false; setSupportsAttention(false); setAttention(null); setHandoffCode(null)
         if (!terminal && request?.handoff && !roomRef.current) {
           setRequest(null)
@@ -253,11 +287,16 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
 
 
   const cues = useMemo(()=>timedCues(store.project.cueMarks),[store.project.cueMarks])
+  const seenHistory=useRef(store.historyVersion)
   const onTC = useEffectEvent((calls:TimecodeCalls)=>{
     const socket = broadcastSocket.current
     if (!supportsAttention || !joined.current || socket?.readyState !== WebSocket.OPEN ||
         socket.bufferedAmount > 256*1024) return calls.disarm()
     const {seconds,follow} = readTCSettings(store.project.timecodeSettings)
+    if(seenHistory.current!==store.historyVersion){
+      seenHistory.current=store.historyVersion
+      calls.skipWindow(sharedTC(),cues,seconds)
+    }
     const current = attention ? (attention.phase === 'active' ? attention.cueMarkId ?? '' : '') : null
     const call = calls.tick(sharedTC(),cues,seconds,follow,current)
     if (!call) return
@@ -294,6 +333,7 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
 
   const handoffBusy = !!request?.handoff && !room
   return <ConnectionsContext.Provider value={{ room, broadcastStatus, ...oscControls,
+    supportsEditing,editing,allowEditing,
     canResumeBroadcast: !!recoverableRoom && !room && !handoffBusy,
     handoffAvailable: supportsHandoff && broadcastStatus === 'Broadcasting',
     handoffBusy, handoffCode,
@@ -334,6 +374,7 @@ export default function ConnectionsProvider({ children }: { children: ReactNode 
       setRequest(null)
     },
     stopBroadcast: () => {
+      access.current=null;setEditing(false)
       if (handoffBusy) return
       const socket = broadcastSocket.current
       const canEnd = socket?.readyState === WebSocket.OPEN && joined.current

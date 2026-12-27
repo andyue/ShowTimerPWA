@@ -1,3 +1,5 @@
+import { EditHistory } from '../services/EditHistory'
+import { applyEdit } from '../services/CueEdits'
 import { storageKey } from '../services/BuildEnvironment'
 import { defaultCueTags } from '../services/CueTags'
 import { toggleSubTimer, resetSubTimer } from '../services/SubTimer'
@@ -99,6 +101,9 @@ export function ShowTimerProvider({
     },
   )
 
+  const currentProjectRef=useRef(project)
+  const [history]=useState(()=>new EditHistory())
+  const [historyVersion,bumpHistory]=useState(0)
   const lastFinishedRun = useRef('')
 
   const [timerRun, setTimerRun] =
@@ -151,26 +156,35 @@ export function ShowTimerProvider({
   function replaceProject(
     nextProject: ShowProject,
   ) {
+    history.clear()
+    currentProjectRef.current=nextProject
     setProject(nextProject)
     saveProject(nextProject)
     setTimerRun(idleTimerRun)
   }
 
-  function updateProject(
-    updater: (
-      current: ShowProject,
-    ) => ShowProject,
-  ) {
-    setProject((current) => {
-      const updatedProject: ShowProject = {
-        ...updater(current),
-        version: SHOWTIMER_FORMAT_VERSION,
-        updatedAt: new Date().toISOString(),
-      }
+  function commit(next:ShowProject) {
+    saveProject(next)
+    currentProjectRef.current=next
+    setProject(next)
+  }
 
-      saveProject(updatedProject)
+  function updateProject(updater:(current:ShowProject)=>ShowProject,group='',actor='Master') {
+    // Serialize WebSocket and local edits even when React batches multiple events.
+    const current=currentProjectRef.current
+    const result=updater(current)
+    if(result===current)return false
+    const next={...result,version:SHOWTIMER_FORMAT_VERSION,updatedAt:new Date().toISOString()}
+    commit(next)
+    history.record(current,next,actor,group)
+    return true
+  }
 
-      return updatedProject
+  const activeRun=timerRun.status==='running'||timerRun.status==='paused'
+  function replay(direction:'undo'|'redo') {
+    history.apply(direction,currentProjectRef.current,activeRun,next=>{
+      commit(next)
+      bumpHistory(n=>n+1)
     })
   }
 
@@ -178,7 +192,7 @@ export function ShowTimerProvider({
     updateProject((current) => ({
       ...current,
       projectName: name,
-    }))
+    }), 'name')
   }
 
   function addAct() {
@@ -251,7 +265,7 @@ export function ShowTimerProvider({
               }
             : segment,
       ),
-    }))
+    }), 'segment-name:'+segmentId)
   }
 
   function updateSegmentDuration(
@@ -275,7 +289,7 @@ export function ShowTimerProvider({
               }
             : segment,
       ),
-    }))
+    }), 'duration:'+segmentId)
   }
 
   function moveSegment(
@@ -582,7 +596,7 @@ export function ShowTimerProvider({
               }
             : cueMark,
       ),
-    }))
+    }), 'note:'+cueMarkId)
   }
 
   function moveCueMark(id: string, direction: string) {
@@ -605,8 +619,16 @@ export function ShowTimerProvider({
   const value: ShowTimerStoreValue = {
     project,
     timerRun,
+    undoLabel:history.available('undo',activeRun),
+    redoLabel:history.available('redo',activeRun),
+    undo:()=>replay('undo'),
+    redo:()=>replay('redo'),
+    historyVersion,
+    receiveEdit:(op,actor)=>updateProject(p=>applyEdit(p,timerRun,op,Date.now()),'',actor),
     restoreBroadcastState: (nextProject, nextRun) => {
       lastFinishedRun.current = ''
+      history.clear()
+      currentProjectRef.current=nextProject
       setProject(nextProject)
       setTimerRun(nextRun)
       try {

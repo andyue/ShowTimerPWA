@@ -17,7 +17,7 @@ interface LanConfig {
 }
 
 export default function ConnectionsPanel() {
-  const { attentionStatus, room, broadcastStatus, startBroadcast, handoffBusy, canResumeBroadcast, resumeBroadcast, stopBroadcast } = useConnections()
+  const { handoffCode,editing,allowEditing,supportsEditing,attentionStatus, room, broadcastStatus, startBroadcast, handoffBusy, canResumeBroadcast, resumeBroadcast, stopBroadcast } = useConnections()
   const defaultSyncUrl = import.meta.env.VITE_SYNC_URL || 'wss://sync.bearwowo.party'
   const [url, setUrl] = useState(() => {
     const saved = localStorage.getItem(SERVICE_STORAGE_KEY)
@@ -62,6 +62,11 @@ export default function ConnectionsPanel() {
       {!lan && !room && <OpenViewerLink />}
       {lan && <h3>LAN broadcast</h3>}
       <p className="broadcast-lamp" data-state={lamp} role="status">{broadcastStatus}</p>
+      {lamp==='live' && supportsEditing && <div className="edit-access">
+        <label><input type="checkbox" checked={editing} disabled={!!handoffCode}
+          onChange={e=>allowEditing(e.target.checked)} /> Allow Client Editing</label>
+        <small>{editing?'Everyone with the room link can edit and delete Q Marks.':'Clients are read-only.'}</small>
+      </div>}
       {lamp === 'live' && (attentionStatus.startsWith('Network busy') || attentionStatus.startsWith('Update the sync server')) &&
         <p className="section-note" role="status">{attentionStatus}</p>}
       {lan ? <>

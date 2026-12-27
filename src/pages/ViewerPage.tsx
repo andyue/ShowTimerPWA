@@ -1,3 +1,4 @@
+import type { Edit } from '../services/CueEdits'
 import ViewerTC from '../components/ViewerTC'
 import ClientTools from '../components/ClientTools'
 import { useTagFilter } from '../services/useTagFilter'
@@ -11,7 +12,7 @@ import AttentionBorder from '../components/AttentionBorder'
 import FitTime from '../components/FitTime'
 import WallClock from '../components/WallClock'
 import ViewerQMarks from '../components/ViewerQMarks'
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { projectSnapshot, validateSocketUrl, type BroadcastSnapshot } from '../services/Broadcast'
 import { clientPath } from '../services/ClientLink'
 import { canReceivePush, notificationKey, prepareViewerPush } from '../services/ViewerPush'
@@ -42,6 +43,26 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
   const [clock, setClock] = useState(() => ({ offset: 0, now: Date.now() }))
   const [awake, setAwake] = useState(false)
   const [wakeStatus, setWakeStatus] = useState('')
+  const [access,setAccess]=useState<string|null>(null)
+  const editSocket=useRef<WebSocket|null>(null)
+  const sequence=useRef(0)
+  const pending=useRef<{seq:number;finish:(ok:boolean)=>void}|null>(null)
+  const submit=useCallback((op:Edit):Promise<boolean>=>{
+    const socket=editSocket.current
+    if(!access||!status.startsWith('Synced')||socket?.readyState!==WebSocket.OPEN||pending.current)return Promise.resolve(false)
+    const seq=++sequence.current
+    return new Promise(resolve=>{
+      const timer=window.setTimeout(()=>pending.current?.finish(false),12000)
+      pending.current={seq,finish(ok){
+        window.clearTimeout(timer)
+        pending.current=null
+        resolve(ok)
+      }}
+      socket.send(JSON.stringify({type:'edit',seq,key:access,op}))
+    })
+  },[access,status])
+  const editor=useMemo(()=>snapshot?{enabled:!!access && status.startsWith('Synced'),submit,show:snapshot,offset:clock.offset}:undefined,
+    [snapshot,access,status,submit,clock.offset])
   const pushSocket = useRef<WebSocket | null>(null)
   const pushSubscription = useRef<PushSubscription | null>(null)
   const [pushSetup, setPushSetup] = useState<{ registration: ServiceWorkerRegistration; key: string } | null>(null)
@@ -78,6 +99,12 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
         if (stopped) return
         let data
         try { data = JSON.parse(e.data) } catch { return }
+        if(data.type==='joined'||data.type==='edit-access'){
+          editSocket.current=ws
+          pending.current?.finish(false)
+          setAccess((data.type==='joined'?data.editKey:data.key)||null)
+        }
+        if(data.type==='edit-result' && pending.current?.seq===data.seq)pending.current?.finish(data.ok===true)
         if (data.type === 'joined') setGroupPushSupported(data.capabilities?.includes('push-groups-v1') === true)
         if (data.type === 'joined' && typeof data.pushPublicKey === 'string') {
           const connected = ws
@@ -130,6 +157,7 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
       }
       ws.onerror = () => ws.close()
       ws.onclose = () => {
+        if(editSocket.current===ws){editSocket.current=null;pending.current?.finish(false);setAccess(null)}
         if (pushSocket.current === ws) pushSocket.current = null
         if (!stopped) setPushBusy(false)
         clearReminders()
@@ -149,7 +177,7 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
     }, 3000)
     const visible = () => { clearReminders(); if (!document.hidden && ws?.readyState === WebSocket.OPEN) ws.close() }
     document.addEventListener('visibilitychange', visible)
-    return () => { stopped = true; pushSocket.current = null; clearReminders(); clearInterval(tick); clearInterval(heartbeat); clearTimeout(reconnect); ws?.close(); document.removeEventListener('visibilitychange', visible) }
+    return () => { pending.current?.finish(false); editSocket.current=null; stopped = true; pushSocket.current = null; clearReminders(); clearInterval(tick); clearInterval(heartbeat); clearTimeout(reconnect); ws?.close(); document.removeEventListener('visibilitychange', visible) }
   }, [client, saveListening])
   useEffect(() => {
     if (!awake) return
@@ -167,7 +195,7 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
     }
     void request()
     document.addEventListener('visibilitychange', request)
-    return () => { stopped = true; void lock?.release(); document.removeEventListener('visibilitychange', request) }
+    return () => { pending.current?.finish(false); editSocket.current=null; stopped = true; void lock?.release(); document.removeEventListener('visibilitychange', request) }
   }, [awake])
   useEffect(() => {
     if (!pushBusy) return
@@ -249,7 +277,7 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
       </div>
     </div>}
     <section className="viewer-timer-panel">
-    <p className={status.startsWith('Synced') ? 'viewer-connected' : 'viewer-warning'} role="status">{status}</p>
+    <p className={status.startsWith('Synced') ? 'viewer-connected' : 'viewer-warning'} role="status">{access && status.startsWith('Synced')?'Synced · Editing enabled':status}</p>
     <h1>{snapshot?.projectName || 'ShowTimer'}</h1>
     <h2>{snapshot?.status === 'finished' ? 'Show completed' : snapshot?.segment?.name || 'Waiting for broadcast'}</h2>
     <WallClock />
@@ -261,6 +289,6 @@ export default function ViewerPage({ client = false }: { client?: boolean }) {
     {snapshot?.nextSegmentName && snapshot.status !== 'finished' && <p>Next: {snapshot.nextSegmentName}</p>}
     {!client && controls}
     </section>
-    <ViewerQMarks reminder={cueReminder && hearsAttention(listening, cueReminder, snapshot) ? cueReminder : null} marks={snapshot?.cueMarks} tags={snapshot?.cueTags} filter={filter} setFilter={client ? undefined : setFilter} />
+    <ViewerQMarks editor={editor} reminder={cueReminder && hearsAttention(listening, cueReminder, snapshot) ? cueReminder : null} marks={snapshot?.cueMarks} tags={snapshot?.cueTags} filter={filter} setFilter={client ? undefined : setFilter} />
   </main>
 }

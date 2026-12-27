@@ -294,3 +294,43 @@ test('Web Push is opt-in, survives viewer disconnect and sends only show transit
     assert.ok(notices.every(notice => notice.link === link))
   } finally { await service.close() }
 })
+
+test('per-room editing requires a live controller grant, rejects replay, and resets on host loss',async()=>{
+  const service=createSyncServer({port:0})
+  await once(service.http,'listening')
+  try {
+    const port=service.http.address().port
+    const host=await connect(port), viewer=await connect(port)
+    const created=next(host,'created')
+    send(host,{type:'create'})
+    const room=await created
+    const joined=next(viewer,'joined')
+    send(viewer,{type:'join',id:room.id,token:room.viewerToken})
+    assert.ok(!(await joined).editKey)
+    const op={kind:'add',segment:'',tags:[],seconds:0}
+    const key='local-test'
+    async function denied(seq,operation=op){
+      const answer=next(viewer,'edit-result')
+      send(viewer,{type:'edit',key,seq,op:operation})
+      assert.equal((await answer).ok,false)
+    }
+    send(viewer,{type:'edit-access',key})
+    await denied(1)
+    const granted=next(viewer,'edit-access',m=>m.key===key)
+    send(host,{type:'edit-access',key})
+    await granted
+    await denied(2,{kind:'publish'})
+    const request=next(host,'edit')
+    send(viewer,{type:'edit',key,seq:3,op})
+    const edit=await request
+    const result=next(viewer,'edit-result')
+    send(host,{...edit,type:'edit-result',ok:true})
+    assert.equal((await result).ok,true)
+    await denied(3)
+    const revoked=next(viewer,'edit-access',m=>!m.key)
+    host.close()
+    await revoked
+    await denied(4)
+    viewer.close()
+  } finally {await service.close()}
+})

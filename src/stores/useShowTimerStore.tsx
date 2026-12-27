@@ -25,6 +25,12 @@ export interface TimerRunState {
 export interface ShowTimerStoreValue {
   project: ShowProject
   timerRun: TimerRunState
+  undoLabel:string
+  redoLabel:string
+  undo:()=>void
+  redo:()=>void
+  historyVersion:number
+  receiveEdit:(op:import('../services/CueEdits').Edit,actor:string)=>boolean
   restoreBroadcastState: (project: ShowProject, run: TimerRunState) => void
 
   setTCSettings: (settings: import('../services/TimecodeSettings').TimecodeSettings) => void

@@ -1,3 +1,4 @@
+import { relay, revoke } from './edits.mjs'
 import { readListening } from './listening.mjs'
 import { existsSync, readFileSync, writeFileSync, renameSync, mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
@@ -50,7 +51,7 @@ export function validSnapshot(s) {
 }
 
 export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['http://localhost:5173', 'http://127.0.0.1:5173', 'https://andyue.github.io'], createKey = '', handleRequest, allowRequest = () => true, dataFile = '', ttlMs = 24 * 3600_000, push } = {}) {
-  const capabilities = ['attention-v1', 'handoff-v1', ...(push ? ['push-v1', 'push-groups-v1'] : [])]
+  const capabilities = ['attention-v1', 'handoff-v1', 'edit-v1', ...(push ? ['push-v1', 'push-groups-v1'] : [])]
   const rooms = new Map()
   if (dataFile && existsSync(dataFile)) {
     for (const [id, saved] of JSON.parse(readFileSync(dataFile, 'utf8'))) {
@@ -133,6 +134,7 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
             offer.revision === undefined) return fail('Invalid handoff confirmation.')
         if (offer.revision !== room.revision) return requestHandoffState(room)
 
+        if(room.editKey)revoke(room,send)
         const previousHost = room.host
         const previousToken = room.hostToken
         room.host = ws
@@ -167,13 +169,18 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
           room.host = ws; session = { id: message.id, role: 'host' }
           send(ws, { type: 'joined', role: 'host', capabilities }); broadcast(room)
         } else if (message.token === room.viewerToken) {
+          ws.actor = token().slice(0,10)
+          ws.lastSeq = 0
           room.viewers.add(ws); session = { id: message.id, role: 'viewer' }
-          send(ws, { type: 'joined', role: 'viewer', capabilities, pushPublicKey: push?.publicKey }); broadcast(room)
+          send(ws, { type: 'joined', role: 'viewer', capabilities, editKey:room.editKey, pushPublicKey: push?.publicKey }); broadcast(room)
         } else fail('Invalid viewer link or controller credentials')
         return
       }
       const room = session && rooms.get(session.id)
       if (!room) return fail('Join a room first')
+      if (['edit-access','edit','edit-result'].includes(message.type)) {
+        return relay(room,ws,message,send,raw.length)
+      }
       if (['push-status', 'push-subscribe', 'push-unsubscribe', 'push-preferences'].includes(message.type)) {
         const error = reason => send(ws, { type: 'push-error', reason })
         if (!push || session.role !== 'viewer') return error('Notifications are unavailable.')
@@ -223,6 +230,8 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
         if (session.role !== 'host' || room.host !== ws) return fail('Only the current controller can hand off this room.')
         if (message.type === 'handoff-create') {
           clearHandoff(room, 'The controller replaced this handoff code.')
+          if(room.editKey){revoke(room,send)
+          send(ws,{type:'edit-access',key:null})}
           room.handoff = { code: token(), expiresAt: Date.now() + handoffLifetimeMs }
           return send(ws, { type: 'handoff-code', code: room.handoff.code, expiresAt: room.handoff.expiresAt })
         }
@@ -297,6 +306,7 @@ export function createSyncServer({ port = 8787, host = '127.0.0.1', origins = ['
       const room = session && rooms.get(session.id)
       if (!room) return
       if (room.host === ws) {
+        if(room.editKey)revoke(room,send)
         room.host = null
         clearHandoff(room, 'The controller disconnected before the handoff completed.')
         broadcast(room)
